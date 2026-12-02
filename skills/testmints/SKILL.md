@@ -1,11 +1,13 @@
 ---
 name: testmints
-description: Write, review, and refactor tests in projects that use Testmints, or help adopt Testmints when requested.
+description: Write, review, and refactor tests using Testmints or the four-phase approach in any language. Use when asked to clarify test phases, untangle scenarios, or assess whether assertions would catch a plausible regression. Help with Testmints adoption when requested.
 ---
 
 # Testmints
 
-Use the phases to explain what a test arranges, which behavior it exercises, and how it proves that behavior. Follow the project's runner, assertion library, installed Testmints version, and test conventions. For Kotlin syntax and lifecycle details, read [the Kotlin reference](references/kotlin.md).
+Use setup, exercise, verify, and teardown to reason about what a test arranges, which behavior it exercises, and how it proves that behavior. These phases can be expressed with ordinary code in any language. Follow the project's runner, assertion library, and test conventions. Introduce a Testmints dependency only when the user asks to adopt it.
+
+Prioritize evidence that detects a broken contract, then make the contract clear to the next reader. Keep the relevant starting state, the use of the feature, and the evidence easy to find. Favor realistic use, then brevity and a single focused scenario. When those goals compete, preserve the stronger evidence and clearer explanation. Repeat a few lines of setup if extracting them would hide the condition that makes the test meaningful.
 
 ## Find the behavior and its owner
 
@@ -15,7 +17,7 @@ Use the phases to explain what a test arranges, which behavior it exercises, and
 
 For example, “times out a request and polls again” can be two scenarios. Start with a pending request, advance to its deadline in exercise, and verify the abort. In the recovery test, arrange a request whose timeout has already settled, advance to the next poll in exercise, and verify that a new request completes. Several effects of a single unmount, such as aborting the pending request and preventing later polling, can stay together.
 
-For example, a test titled “generates a deterministic schema” used `readFile(...)` as its exercise on a prebuilt file. Move content assertions to a scenario that calls the serializer and inspects its output. For determinism, serialize inputs that differ along a dimension the serializer actually receives and compare the results. If delivery is a separate contract, exercise the build or publication path and check the delivered bytes against the expected output. A file read can collect evidence for either scenario.
+For example, a test titled “generates a deterministic schema” used `readFile(...)` as its exercise on a prebuilt file. Move content assertions to a scenario that calls the serializer and inspects its output. If the contract promises stable output across input order, feed the serializer the same entries in different orders and compare the results. If delivery is a separate contract, exercise the build or publication path and check the delivered bytes against the expected output. A file read can collect evidence for either scenario.
 
 ## Make the phases tell the story
 
@@ -44,3 +46,12 @@ Coverage alone is insufficient reason to add a case. If the only way you can mak
 - **Writing or changing tests:** For a regression, reproduce the known bad behavior at the closest meaningful interface before changing the implementation, then rerun the same test after the fix. For a new or materially changed contract, check the scenario against the prior behavior or a small reversible fault grounded in the production code where practical. Confirm the intended observable assertion fails, restore any temporary fault, and rerun green.
 
 Isolate the condition the test claims to prove. A throttle test must make the action otherwise eligible so that a separate eligibility rule cannot also suppress it. A late-result cancellation test must deliver the late result and observe what happens. If the real boundary is unavailable, record the limitation and the nearest representative evidence.
+
+## Library references
+
+When working with a Testmints library, follow the project's runner and the relevant library version. Read a matching reference when you need syntax, lifecycle, or adoption details. For other implementations, use their documentation and tests.
+
+- [Kotlin Testmints](references/kotlin.md)
+- [JavaScript and TypeScript Testmints](references/javascript.md)
+
+For more on the design, read [The Quality of Test](https://github.com/robertfmurdock/robertfmurdock.github.io/blob/master/_posts/2020-04-24-TheQualityOfTest.md) for the testing priorities and [The Flavor of Mint](https://github.com/robertfmurdock/robertfmurdock.github.io/blob/master/_posts/2020-04-28-TheFlavorOfMint.md) for how executable phases support them.
