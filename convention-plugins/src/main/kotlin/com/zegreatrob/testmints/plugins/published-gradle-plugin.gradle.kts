@@ -1,11 +1,31 @@
 package com.zegreatrob.testmints.plugins
 
 import java.util.Base64
+import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
 plugins {
     `java-gradle-plugin`
     signing
     id("com.zegreatrob.testmints.plugins.pom-metadata")
+}
+
+pluginManager.withPlugin("org.gradle.kotlin.kotlin-dsl") {
+    // Precompiled scripts use Gradle's embedded compiler and matching compiler plugins.
+    extensions.configure<KotlinJvmProjectExtension> {
+        @OptIn(ExperimentalKotlinGradlePluginApi::class, ExperimentalBuildToolsApi::class)
+        compilerVersion.set(embeddedKotlinVersion)
+    }
+    configurations.matching {
+        it.name == "compilePluginsBlocksPluginClasspathElements" || it.name.startsWith("kotlinCompilerPluginClasspath")
+    }.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.jetbrains.kotlin") {
+                useVersion(embeddedKotlinVersion)
+            }
+        }
+    }
 }
 
 gradlePlugin {

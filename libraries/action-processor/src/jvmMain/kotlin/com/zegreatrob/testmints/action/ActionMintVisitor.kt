@@ -1,5 +1,7 @@
 package com.zegreatrob.testmints.action
 
+import com.google.devtools.ksp.ApiFeatures
+import com.google.devtools.ksp.KSApiFeatures
 import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
@@ -32,8 +34,11 @@ val mintActionClassName = ClassName("com.zegreatrob.testmints.action.annotation"
 val actionMintClassName = ClassName("com.zegreatrob.testmints.action.annotation", "ActionMint")
 val actionCannonClassName = ClassName("com.zegreatrob.testmints.action", "ActionCannon")
 
-class ActionMintVisitor(private val logger: KSPLogger, private val platforms: List<PlatformInfo>) :
-    KSTopDownVisitor<CodeGenerator, Unit>() {
+class ActionMintVisitor @JvmOverloads constructor(
+    private val logger: KSPLogger,
+    private val platforms: List<PlatformInfo>,
+    apiFeatures: ApiFeatures = KSApiFeatures.DEFAULT,
+) : KSTopDownVisitor<CodeGenerator, Unit>(apiFeatures) {
     override fun defaultHandler(node: KSNode, data: CodeGenerator) {
     }
 

@@ -73,9 +73,9 @@ private fun <C : Any, R> ExerciseFunc<C, R>.makeReporting(reporter: MintReporter
 }
 
 private fun <C : Any, R> VerifyFunc<C, R>.makeReporting(mintReporter: MintReporter) = { context: C, result: R ->
-    context
-        .also { mintReporter.verifyStart(result) }
-        .let { captureException { it.(this)(result) } }
+    mintReporter.verifyStart(result)
+    runCatching { this(context, result) }
+        .exceptionOrNull()
         .also { mintReporter.verifyFinish() }
 }
 

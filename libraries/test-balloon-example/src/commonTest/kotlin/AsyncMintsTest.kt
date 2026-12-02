@@ -42,8 +42,6 @@ enum class Call {
 @Suppress("unused")
 val AsyncMintsTest by testSuite {
     testSuite("ExampleUsage") {
-        fun Int.plusOne() = this + 1
-
         test("willOrganizeTestNicely") {
             asyncSetup(object {
                 val input: Int = Random.nextInt()

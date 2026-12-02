@@ -20,7 +20,7 @@ class ActionMintProcessor(
         }
         invoked = true
 
-        val visitor = ActionMintVisitor(logger, platforms)
+        val visitor = ActionMintVisitor(logger, platforms, apiFeatures)
         resolver.getAllFiles().forEach {
             it.accept(visitor, codeGenerator)
         }

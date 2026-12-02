@@ -557,7 +557,7 @@ class TestMintsTest {
                 assertEquals(Pair(parentSharedContext, innerBeforeAllContext), capturedContext)
             }
 
-            private fun List<() -> Any?>.runSuite() = forEach { it() }
+            private fun List<() -> Unit>.runSuite() = forEach { it() }
         }
 
         class ReporterFeatures {
