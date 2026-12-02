@@ -40,6 +40,8 @@ Follow the project’s naming conventions. Consider leading with the input or st
 
 Start with the observable behavior that earns the implementation’s complexity. Read the related production code and identify a change a maintainer might reasonably make, such as removing a branch or moving a wait. Use that change to check whether the scenario would reveal the loss of the behavior it claims to demonstrate.
 
+If the expected result could already be true before exercise, ask whether skipping the subject action would still let verification pass. When it would, arrange a starting state where the expected result depends on the behavior under test.
+
 Coverage alone is insufficient reason to add a case. If the only way you can make it fail is to invent a special case or substantially complicate the production code, usually skip it. A known regression or an explicit behavior requirement can justify keeping it.
 
 - **Reviewing:** When the evidence is weak, prefer strengthening an existing scenario. Recommend a new case when it demonstrates a distinct way the implementation can fall short of behavior worth maintaining and would require an implementation improvement to pass. For tangled tests, describe the proposed scenarios by starting state, action, and observable evidence. Explain where the existing assertions would go.
