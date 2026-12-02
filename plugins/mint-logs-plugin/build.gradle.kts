@@ -30,3 +30,20 @@ dependencies {
 
     "functionalTestImplementation"(platform(libs.junit.bom))
 }
+
+val fixtureBuildInputs = listOf(".", "../libraries", "../convention-plugins").map { buildPath ->
+    rootProject.fileTree(buildPath) {
+        include("**/src/**", "**/*.gradle.kts", "**/gradle.properties", "**/gradle/*.toml", "**/kotlin-js-store/**")
+        exclude("**/build/**", "**/.*/**")
+    }
+}
+val fixtureKotlinVersion = libraryLibs.versions.kotlin.toolchain.get()
+
+tasks.named<Test>("functionalTest") {
+    inputs.files(fixtureBuildInputs)
+        .withPropertyName("fixtureBuildInputs")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("fixtureKotlinVersion", fixtureKotlinVersion)
+    inputs.property("fixtureReleaseVersion", rootProject.version.toString())
+    environment("FIXTURE_KOTLIN_VERSION", fixtureKotlinVersion)
+}

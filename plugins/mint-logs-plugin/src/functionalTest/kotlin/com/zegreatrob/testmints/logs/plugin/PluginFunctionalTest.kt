@@ -15,6 +15,7 @@ class PluginFunctionalTest {
     private val buildFile by lazy { projectDir.resolve("build.gradle.kts") }
     private val settingsFile by lazy { projectDir.resolve("settings.gradle") }
 
+    private val kotlinVersion = System.getenv("FIXTURE_KOTLIN_VERSION")
     private val releaseVersion = System.getenv("RELEASE_VERSION")
 
     @Test
@@ -28,7 +29,7 @@ class PluginFunctionalTest {
         buildFile.writeText(
             """
             plugins {
-                kotlin("multiplatform") version "2.4.0"
+                kotlin("multiplatform") version "$kotlinVersion"
                 id("com.zegreatrob.testmints.logs.mint-logs")
             }
             
@@ -74,7 +75,7 @@ class PluginFunctionalTest {
         buildFile.writeText(
             """
             plugins {
-                kotlin("multiplatform") version "2.4.0"
+                kotlin("multiplatform") version "$kotlinVersion"
                 id("com.zegreatrob.testmints.logs.mint-logs")
             }
             
@@ -122,7 +123,7 @@ class PluginFunctionalTest {
         buildFile.writeText(
             """
             plugins {
-                kotlin("multiplatform") version "2.4.0"
+                kotlin("multiplatform") version "$kotlinVersion"
                 id("com.zegreatrob.testmints.logs.mint-logs")
             }
             
@@ -165,7 +166,7 @@ class PluginFunctionalTest {
         buildFile.writeText(
             """
             plugins {
-                kotlin("multiplatform") version "2.4.0"
+                kotlin("multiplatform") version "$kotlinVersion"
                 id("com.zegreatrob.testmints.logs.mint-logs")
             }
             
@@ -225,7 +226,7 @@ class PluginFunctionalTest {
         buildFile.writeText(
             """
             plugins {
-                kotlin("jvm") version "2.4.0"
+                kotlin("jvm") version "$kotlinVersion"
                 id("com.zegreatrob.testmints.logs.mint-logs")
             }
             repositories {

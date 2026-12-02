@@ -25,13 +25,4 @@ tasks {
     withType<LintTask>().configureEach {
         exclude { spec -> spec.file.absolutePath.contains("generated") }
     }
-    wasmJsNodeTest {
-        enabled = false
-    }
-    wasmJsTest {
-        enabled = false
-    }
-    linuxX64Test {
-        enabled = false
-    }
 }

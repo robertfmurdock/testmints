@@ -89,7 +89,7 @@ tasks {
             pluginsTestBuild.task(":kotlinUpgradeYarnLock"),
         )
     }
-    register<Copy>("collectResults") {
+    register<Sync>("collectResults") {
         group = "verification"
         description = "Collects test reports and results."
         from(collectedReports)

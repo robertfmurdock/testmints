@@ -6,7 +6,7 @@ tasks {
     )
 
     val check = named("check")
-    register<Copy>("collectResults") {
+    register<Sync>("collectResults") {
         group = "verification"
         description = "Collects this project's reports and test results."
         mustRunAfter(check, tasks.withType<AbstractTestTask>())

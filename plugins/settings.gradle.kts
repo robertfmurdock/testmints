@@ -1,6 +1,11 @@
 rootProject.name = "plugins"
 
 dependencyResolutionManagement {
+    versionCatalogs {
+        create("libraryLibs") {
+            from(files("../libraries/gradle/libs.versions.toml"))
+        }
+    }
     repositories {
         mavenCentral()
     }

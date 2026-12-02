@@ -24,7 +24,7 @@ tasks {
         }
         finalizedBy(closeAndReleaseSonatypeStagingRepository)
     }
-    val collectResults = register<Copy>("collectResults") {
+    val collectResults = register<Sync>("collectResults") {
         group = "verification"
         description = "Collects test reports and results."
         into(layout.buildDirectory.dir("test-output"))
@@ -32,7 +32,7 @@ tasks {
     subprojects {
         val reportPath = path.trimStart(':').replace(':', '/')
         pluginManager.withPlugin("com.zegreatrob.testmints.plugins.published-gradle-plugin") {
-            val projectReports = tasks.named<Copy>("collectResults")
+            val projectReports = tasks.named<Sync>("collectResults")
             collectResults.configure {
                 from(projectReports.map { it.destinationDir }) { into("$reportPath/results") }
             }
@@ -82,5 +82,5 @@ configurations.consumable("collectedReportsElements") {
         attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.VERIFICATION))
         attribute(VerificationType.VERIFICATION_TYPE_ATTRIBUTE, objects.named("collected-test-reports"))
     }
-    outgoing.artifact(tasks.named<Copy>("collectResults").map { it.destinationDir })
+    outgoing.artifact(tasks.named<Sync>("collectResults").map { it.destinationDir })
 }
