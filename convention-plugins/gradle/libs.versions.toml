@@ -1,5 +1,4 @@
 [libraries]
-bouncycastle-openpgp = "org.bouncycastle:bcpg-jdk18on:1.86"
 gradle-nexus-publish-plugin = "io.github.gradle-nexus:publish-plugin:2.0.0"
 kotlin-bom = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
