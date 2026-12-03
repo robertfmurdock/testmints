@@ -109,7 +109,10 @@ class ValidatePublicationSigningKeyTest {
             project.resolve("gradle.properties").writeText(
                 "signingKey=" + Base64.getEncoder().encodeToString(key.toByteArray()) + "\nsigningPassword=\n"
             )
-            val runner = GradleRunner.create().withProjectDir(project).withPluginClasspath()
+            val runner = GradleRunner.create()
+                .withProjectDir(project)
+                .withPluginClasspath()
+                .withEnvironment(System.getenv() - setOf("ORG_GRADLE_PROJECT_signingKey", "ORG_GRADLE_PROJECT_signingPassword"))
 
             scenario(runner, fingerprint)
         } finally {
