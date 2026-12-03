@@ -1,33 +1,49 @@
 package com.zegreatrob.testmints.plugins
 
-import org.gradle.api.GradleException
-import org.gradle.testfixtures.ProjectBuilder
+import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
+import java.util.Base64
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
-import kotlin.test.assertFailsWith
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ValidatePublicationSigningKeyTest {
     @Test
-    fun whenKeyIsCurrentValidationSucceeds() {
-        withSigningKey(expired = false) { task ->
-            task.validate()
+    fun whenKeyIsCurrentPublicationSucceeds() {
+        withSigningKey(expired = false) { runner ->
+            val result = runner.withArguments("publish", "--configuration-cache").build()
+
+            assertEquals(TaskOutcome.SUCCESS, result.task(":signMavenPublication")?.outcome)
+            assertEquals(TaskOutcome.SUCCESS, result.task(":publishMavenPublicationToTestRepository")?.outcome)
         }
     }
 
     @Test
-    fun whenKeyIsExpiredValidationFailsWithExpiryMessage() {
-        withSigningKey(expired = true) { task ->
-            val failure = assertFailsWith<GradleException> { task.validate() }
+    fun whenKeyIsExpiredPublicationFailsBeforeUpload() {
+        withSigningKey(expired = true) { runner ->
+            val result = runner.withArguments("publish", "--configuration-cache").buildAndFail()
 
-            assertTrue(failure.message.orEmpty().contains("signing key has expired"))
+            assertEquals(TaskOutcome.FAILED, result.task(":signMavenPublication")?.outcome)
+            assertTrue(result.output.contains("signing key has expired"))
+            assertEquals(null, result.task(":publishMavenPublicationToTestRepository"))
         }
     }
 
-    private fun withSigningKey(expired: Boolean, scenario: (ValidatePublicationSigningKey) -> Unit) {
+    @Test
+    fun whenKeyIsExpiredOrdinaryBuildSucceedsWithoutSigning() {
+        withSigningKey(expired = true) { runner ->
+            val result = runner.withArguments("assemble", "--configuration-cache").build()
+
+            assertEquals(TaskOutcome.SUCCESS, result.task(":jar")?.outcome)
+            assertEquals(null, result.task(":signMavenPublication"))
+        }
+    }
+
+    private fun withSigningKey(expired: Boolean, scenario: (GradleRunner) -> Unit) {
         val directory = Files.createTempDirectory(Path.of("/tmp"), "mint-key-").toFile()
         try {
             val home = directory.resolve("gpg").apply { mkdir() }
@@ -43,11 +59,35 @@ class ValidatePublicationSigningKeyTest {
                 .redirectError(log).start()
             val key = export.inputStream.bufferedReader().readText()
             check(export.waitFor() == 0) { log.readText() }
-            val project = ProjectBuilder.builder().withProjectDir(directory.resolve("project").apply { mkdir() }).build()
-            val task = project.tasks.register("validateKey", ValidatePublicationSigningKey::class.java).get()
-            task.armoredKey.set(key)
+            val project = directory.resolve("project").apply { mkdir() }
+            project.resolve("settings.gradle.kts").writeText("rootProject.name = \"signing-fixture\"")
+            project.resolve("build.gradle.kts").writeText(
+                """
+                plugins {
+                    java
+                    id("com.zegreatrob.testmints.plugins.publication-signing")
+                }
+                group = "fixture"
+                version = "1.0"
+                publishing {
+                    publications {
+                        create<MavenPublication>("maven") { from(components["java"]) }
+                    }
+                    repositories {
+                        maven {
+                            name = "test"
+                            url = uri(layout.buildDirectory.dir("repository"))
+                        }
+                    }
+                }
+                """.trimIndent()
+            )
+            project.resolve("gradle.properties").writeText(
+                "signingKey=" + Base64.getEncoder().encodeToString(key.toByteArray()) + "\nsigningPassword=\n"
+            )
+            val runner = GradleRunner.create().withProjectDir(project).withPluginClasspath()
 
-            scenario(task)
+            scenario(runner)
         } finally {
             directory.deleteRecursively()
         }

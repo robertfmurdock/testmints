@@ -19,10 +19,6 @@ signing {
     sign(publishing.publications)
 }
 
-val validatePublicationSigningKey = tasks.register<ValidatePublicationSigningKey>("validatePublicationSigningKey") {
-    armoredKey.set(signingKey)
-}
-
 tasks.withType<Sign>().configureEach {
-    dependsOn(validatePublicationSigningKey)
+    doFirst(ValidatePublicationSigningKey(signingKey))
 }
