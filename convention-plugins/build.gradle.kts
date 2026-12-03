@@ -15,6 +15,7 @@ java {
 }
 
 dependencies {
+    testImplementation(kotlin("test-junit"))
     implementation(platform(libs.kotlin.bom))
     implementation(libs.kotlin.gradle.plugin)
     implementation(libs.nl.littlerobots.vcu.plugin)
