@@ -1,13 +1,12 @@
 package com.zegreatrob.testmints.plugins
 
-import java.util.Base64
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
 plugins {
     `java-gradle-plugin`
-    signing
+    id("com.zegreatrob.testmints.plugins.publication-signing")
     id("com.zegreatrob.testmints.plugins.pom-metadata")
 }
 
@@ -85,20 +84,6 @@ tasks {
         from(layout.buildDirectory.dir("test-results"))
         into(projectResultPath)
     }
-}
-
-signing {
-    val signingKey = project.findProperty("signingKey") as String?
-    val signingPassword = project.findProperty("signingPassword") as String?
-
-    if (signingKey != null) {
-        val decodedKey = Base64.getDecoder().decode(signingKey).toString(Charsets.UTF_8)
-        useInMemoryPgpKeys(
-            decodedKey,
-            signingPassword
-        )
-    }
-    sign(publishing.publications)
 }
 
 if (isMacRelease()) {

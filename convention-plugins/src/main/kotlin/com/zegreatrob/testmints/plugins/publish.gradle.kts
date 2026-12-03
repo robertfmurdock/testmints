@@ -1,28 +1,11 @@
 package com.zegreatrob.testmints.plugins
 
-import java.util.*
-
 plugins {
     id("com.zegreatrob.testmints.plugins.pom-metadata")
-    signing
+    id("com.zegreatrob.testmints.plugins.publication-signing")
 }
 
 group = "com.zegreatrob.testmints"
-
-signing {
-    val signingKey = project.findProperty("signingKey") as String?
-    val signingPassword = project.findProperty("signingPassword") as String?
-
-    if (signingKey != null) {
-        val decodedKey = Base64.getDecoder().decode(signingKey).toString(Charsets.UTF_8)
-        useInMemoryPgpKeys(
-            decodedKey,
-            signingPassword
-        )
-    }
-    sign(publishing.publications)
-}
-
 
 tasks {
     publish { finalizedBy("::closeAndReleaseSonatypeStagingRepository") }
