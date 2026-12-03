@@ -13,7 +13,15 @@ abstract class ValidatePublicationSigningKey : DefaultTask() {
     @TaskAction
     fun validate() {
         val key = armoredKey.orNull ?: return
-        val process = ProcessBuilder("gpg", "--batch", "--show-keys", "--with-colons")
+        val process = ProcessBuilder(
+            "gpg",
+            "--batch",
+            "--with-colons",
+            "--import-options",
+            "show-only",
+            "--dry-run",
+            "--import",
+        )
             .start()
         process.outputStream.bufferedWriter().use { it.write(key) }
         val keyMetadata = process.inputStream.bufferedReader().readText()
@@ -21,7 +29,7 @@ abstract class ValidatePublicationSigningKey : DefaultTask() {
         if (process.waitFor() != 0) {
             throw GradleException("Could not inspect the OpenPGP publication signing key: $errors")
         }
-        val primaryKey = keyMetadata.lineSequence().firstOrNull { it.startsWith("pub:") }
+        val primaryKey = keyMetadata.lineSequence().firstOrNull { it.startsWith("sec:") }
             ?: throw GradleException("The OpenPGP publication signing key has no primary public key")
         val expiry = primaryKey.split(':').getOrNull(6)?.toLongOrNull() ?: 0
         if (expiry > 0 && expiry <= System.currentTimeMillis() / 1000) {
