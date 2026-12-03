@@ -5,6 +5,8 @@ import org.gradle.api.GradleException
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 
 abstract class ValidatePublicationSigningKey : DefaultTask() {
     @get:Internal
@@ -13,14 +15,12 @@ abstract class ValidatePublicationSigningKey : DefaultTask() {
     @TaskAction
     fun validate() {
         val key = armoredKey.orNull ?: return
-        val gpgHome = temporaryDir.resolve("gnupg-home")
-        if (!gpgHome.mkdirs() && !gpgHome.isDirectory) {
-            throw GradleException("Could not create a temporary GnuPG home to inspect the publication signing key")
-        }
+        val gpgHome = Files.createTempDirectory("testmints-gpg-")
+        Files.setPosixFilePermissions(gpgHome, PosixFilePermissions.fromString("rwx------"))
         val process = ProcessBuilder(
             "gpg",
             "--homedir",
-            gpgHome.absolutePath,
+            gpgHome.toString(),
             "--batch",
             "--with-colons",
             "--import-options",
