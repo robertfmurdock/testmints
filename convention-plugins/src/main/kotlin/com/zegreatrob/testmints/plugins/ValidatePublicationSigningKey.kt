@@ -15,6 +15,13 @@ class ValidatePublicationSigningKey(private val armoredKey: Provider<String>) : 
             JcaPGPSecretKeyRing(it).secretKey.publicKey
         }
         val validSeconds = publicKey.validSeconds
+        task.logger.info(
+            "Publication signing key validation: task={}, fingerprint={}, created={}, validSeconds={}",
+            task.path,
+            publicKey.fingerprint.joinToString("") { "%02x".format(it) },
+            publicKey.creationTime,
+            validSeconds,
+        )
         if (validSeconds > 0 && !Instant.now().isBefore(publicKey.creationTime.toInstant().plusSeconds(validSeconds))) {
             throw GradleException("The OpenPGP publication signing key has expired. Renew or replace it before publishing.")
         }

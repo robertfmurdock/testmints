@@ -26,10 +26,14 @@ dependencies {
 }
 
 tasks {
-    register("collectResults") {
+    register<Sync>("collectResults") {
         group = "verification"
         description = "Collects test reports and results."
         dependsOn(provider { (getTasksByName("collectResults", true) - this).toList() })
+        mustRunAfter(project.tasks.withType<AbstractTestTask>())
+        from(layout.buildDirectory.dir("reports")) { into("convention-plugins/results/reports") }
+        from(layout.buildDirectory.dir("test-results")) { into("convention-plugins/results/test-results") }
+        into(layout.buildDirectory.dir("test-output"))
     }
     register("formatKotlin") {
         group = "formatting"
