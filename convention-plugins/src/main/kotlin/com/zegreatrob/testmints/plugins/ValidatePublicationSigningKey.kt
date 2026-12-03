@@ -13,8 +13,14 @@ abstract class ValidatePublicationSigningKey : DefaultTask() {
     @TaskAction
     fun validate() {
         val key = armoredKey.orNull ?: return
+        val gpgHome = temporaryDir.resolve("gnupg-home")
+        if (!gpgHome.mkdirs() && !gpgHome.isDirectory) {
+            throw GradleException("Could not create a temporary GnuPG home to inspect the publication signing key")
+        }
         val process = ProcessBuilder(
             "gpg",
+            "--homedir",
+            gpgHome.absolutePath,
             "--batch",
             "--with-colons",
             "--import-options",
