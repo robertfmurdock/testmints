@@ -5,7 +5,7 @@ kotlin-toolchain = "2.5.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
 slf4j = "2.0.20"
-testballoon = "1.2.0"
+testballoon = "1.2.1"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -28,5 +28,5 @@ testBalloon-framework-core = { module = "de.infix.testBalloon:testBalloon-framew
 com-github-sghill-distribution-sha = "com.github.sghill.distribution-sha:0.4.0"
 com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:3.9.10"
 com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:3.9.10"
-de-infix-testBalloon = "de.infix.testBalloon:1.2.0"
+de-infix-testBalloon = "de.infix.testBalloon:1.2.1"
 nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
