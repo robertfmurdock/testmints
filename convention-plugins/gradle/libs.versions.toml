@@ -3,7 +3,7 @@ bouncycastle-openpgp = "org.bouncycastle:bcpg-jdk18on:1.87"
 gradle-nexus-publish-plugin = "io.github.gradle-nexus:publish-plugin:2.0.0"
 kotlin-bom = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
-kotlinter-gradle = "org.jmailen.gradle:kotlinter-gradle:5.7.0"
+kotlinter-gradle = "org.jmailen.gradle:kotlinter-gradle:5.7.1"
 nl-littlerobots-vcu-plugin = "nl.littlerobots.vcu:plugin:1.1.2"
 
 [plugins]
