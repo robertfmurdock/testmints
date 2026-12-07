@@ -18,7 +18,7 @@ graph. [Dependabot baseline](https://github.com/robertfmurdock/testmints/securit
 | `serialize-javascript` | 6.0.2 | 7.1.5 | 38, 39, 51, 52, 76, 77 |
 | OkHttp / Okio | 3.14.9 / 1.17.2 | Removed with the distribution checksum plugin | 45, 44 |
 | OpenTelemetry API | 1.41.0 | 1.67.0 on Kotlin's Swift Export worker classpath | 50, 78 |
-| Bouncy Castle provider | 1.84 in GitHub's graph | The Gradle 9.9.3 distribution already ships 1.86 and the signing convention resolves 1.87. The older graph entry needs a rescan. | 68, 69 |
+| Bouncy Castle provider | 1.84 in Kotlin's publishing helpers | 1.87 on Kotlin's publishing helper classpath | 68, 69 |
 
 The [JS test convention](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/js-test-dependencies.gradle.kts)
 applies Yarn resolutions under Mocha and records them as an input to Kotlin's
@@ -35,6 +35,11 @@ validates the generated wrapper JAR and checksum before opening a PR.
 The [multiplatform convention](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/multiplatform.gradle.kts)
 applies the OpenTelemetry override only to the Swift Export worker. Remove the
 override once Kotlin's worker brings OpenTelemetry API 1.67.0 or newer.
+The [publication signing convention](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/publication-signing.gradle.kts)
+upgrades Bouncy Castle 1.84 in Kotlin's
+`kotlinBouncyCastleConfiguration`. This configuration supplies Kotlin's
+key generation and signing validation helpers. Testmints' signing convention
+already resolves its own Bouncy Castle 1.87.
 
 ## Verification
 
@@ -50,6 +55,9 @@ override once Kotlin's worker brings OpenTelemetry API 1.67.0 or newer.
   OkHttp or Okio and resolves Bouncy Castle 1.87. `dependencyInsight` confirmed
   OpenTelemetry API and context 1.67.0 in `:libraries:standard` and
   `:plugins-test:mint-action-test`.
+- A local run of GitHub's Gradle dependency snapshot task confirmed that the
+  complete graph excludes OkHttp, Okio, OpenTelemetry 1.41.0 and Bouncy Castle
+  1.84. It includes OpenTelemetry 1.67.0 and Bouncy Castle 1.87.
 - Regenerated a Gradle 9.9.3 wrapper in a temporary project using the workflow's
   wrapper command. The generated distribution checksum matched the published
   checksum and the existing Testmints pin.
@@ -65,11 +73,11 @@ override once Kotlin's worker brings OpenTelemetry API 1.67.0 or newer.
 
 ## GitHub closeout
 
-After the changes land on `master`, check the same baseline IDs against the
-updated default-branch graph. If Bouncy Castle 1.84 still appears, identify the
-dependency submission carrying that older version. Gradle 9.6.0 shipped the
-1.84 signing library family, and the current wrapper and signing convention
-both use versions outside the reported ranges. No alerts were dismissed.
+GitHub marked the 40 npm alerts fixed after indexing `2d399d4` on `master`.
+Reproducing GitHub's Gradle dependency submission traced Bouncy Castle 1.84
+to Kotlin's publishing helpers. Check the six Gradle alert IDs against the
+updated default-branch snapshot after the follow-up lands. No alerts were
+dismissed.
 
 ```sh
 gh api --paginate 'repos/robertfmurdock/testmints/dependabot/alerts?state=open&per_page=100'
