@@ -7,3 +7,7 @@ Read the name together with its enclosing class, suite, or case table. If that c
 ## Adding test cases
 
 Add a test case when it exposes a distinct way the implementation can violate the intended behavior and would require an implementation improvement to pass. A representative case can illustrate a simple rule. Avoid adding cases solely to increase coverage.
+
+## Dependency override cleanup
+
+When updating Kotlin or refreshing its Kotlin/JS test dependencies, review the temporary security overrides. The [Dependabot remediation log](DEPENDABOT_REMEDIATION_LOG.md#removing-the-temporary-overrides) lists their locations, the conditions for removal, and the verification commands.

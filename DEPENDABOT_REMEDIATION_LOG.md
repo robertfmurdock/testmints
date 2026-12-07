@@ -41,6 +41,52 @@ upgrades Bouncy Castle 1.84 in Kotlin's
 key generation and signing validation helpers. Testmints' signing convention
 already resolves its own Bouncy Castle 1.87.
 
+## Removing the temporary overrides
+
+Review these overrides when Kotlin is upgraded or its bundled test runner or
+publishing dependencies change. The version floors below cover the recorded
+alerts. Check the current advisory ranges before removing a rule. Use an alert
+ID from the table above to look up its range, for example:
+
+```sh
+gh api repos/robertfmurdock/testmints/dependabot/alerts/68 --jq '.security_vulnerability.vulnerable_version_range'
+```
+
+| Override | When it can be removed |
+| --- | --- |
+| [Mocha Yarn resolutions](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/js-test-dependencies.gradle.kts) | A fresh resolution without the rule keeps `serialize-javascript` at 7.1.3 or newer, `diff` at 8.0.3 or newer, `glob` at 14.0.6 or newer, `minimatch` at 11.0.8 or newer, and `js-yaml` at 4.3.2 or newer, or drops the affected packages. Also check every remaining `cross-spawn` and `brace-expansion` entry against the advisory ranges. Kotlin's reporter must start and preserve the test results. |
+| [Swift Export OpenTelemetry rule](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/multiplatform.gradle.kts) | Without the rule, the Swift Export worker resolves OpenTelemetry API 1.67.0 or newer with its matching context version, or drops OpenTelemetry. |
+| [Kotlin publishing helper rule](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/publication-signing.gradle.kts) | Without the rule, Kotlin's publishing helpers resolve `bcprov-jdk18on` 1.85 or newer with the matching Bouncy Castle modules, or drop the affected dependency. |
+
+For Yarn, remove candidate resolutions individually and regenerate the two
+tracked JS locks in a disposable checkout of the candidate change. Delete
+`libraries/kotlin-js-store/yarn.lock` and
+`plugins-test/kotlin-js-store/yarn.lock` in that checkout before running
+`./gradlew kotlinUpgradeYarnLock` so Yarn resolves without the old pins.
+Inspect both locks, including the paths through `glob` and `minimatch`.
+Run `./gradlew check dashboardTestSummary` and compare the Kotlin/JS test
+results with a run using the overrides on the same checkout. If all Yarn
+resolutions can go, remove the JS test convention and its two applications.
+The root lock refresh task still serves the regular dependency update workflow.
+
+For the Gradle rules, remove the candidate block and check the worker and
+publishing classpaths before running the composite checks:
+
+```sh
+./gradlew :libraries:standard:dependencyInsight --configuration swiftExportClasspathResolvable --dependency io.opentelemetry
+./gradlew :plugins-test:mint-action-test:dependencyInsight --configuration swiftExportClasspathResolvable --dependency io.opentelemetry
+./gradlew :libraries:action:dependencyInsight --configuration kotlinBouncyCastleConfiguration --dependency org.bouncycastle
+./gradlew :plugins:mint-logs-plugin:dependencyInsight --configuration kotlinBouncyCastleConfiguration --dependency org.bouncycastle
+./gradlew :convention-plugins:check
+./gradlew check dashboardTestSummary
+```
+
+If Kotlin removes a configuration, confirm the old dependencies are absent
+from the generated Gradle dependency snapshot as well. After a cleanup lands,
+check the default-branch Dependabot alerts again. The native wrapper checksum
+workflow is the replacement for the removed checksum plugin and needs no
+override cleanup.
+
 ## Verification
 
 - Compared every version in both regenerated locks with all 40 npm alert ranges.
@@ -70,14 +116,18 @@ already resolves its own Bouncy Castle 1.87.
   tests in the underlying XML. All five Mint Logs functional tests passed.
   The test logs show Gradle-managed Node 23.9.0 and 24.22.1, both within the
   patched packages' engine requirements.
+- After the Bouncy Castle follow-up, `./gradlew check dashboardTestSummary`
+  passed with all 776 tests and no Apple compile exclusions.
 
 ## GitHub closeout
 
 GitHub marked the 40 npm alerts fixed after indexing `2d399d4` on `master`.
-Reproducing GitHub's Gradle dependency submission traced Bouncy Castle 1.84
-to Kotlin's publishing helpers. Check the six Gradle alert IDs against the
-updated default-branch snapshot after the follow-up lands. No alerts were
-dismissed.
+The first Gradle submission closed the four OkHttp, Okio, and OpenTelemetry
+alerts. The submission for `d794f09` reported Bouncy Castle 1.87 and closed
+the remaining two alerts. On 2026-12-07 the Dependabot API returned zero open
+alerts and confirmed all 46 baseline IDs as fixed. No alerts were dismissed.
+[First Gradle submission](https://github.com/robertfmurdock/testmints/actions/runs/47919569564)
+and [follow-up Gradle submission](https://github.com/robertfmurdock/testmints/actions/runs/47920429948).
 
 ```sh
 gh api --paginate 'repos/robertfmurdock/testmints/dependabot/alerts?state=open&per_page=100'
