@@ -1,7 +1,6 @@
 import java.time.LocalDate
 
 plugins {
-    alias(libs.plugins.com.github.sghill.distribution.sha)
     id("com.zegreatrob.testmints.plugins.versioning")
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
     alias(libs.plugins.com.zegreatrob.tools.tagger)

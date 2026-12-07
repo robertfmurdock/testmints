@@ -25,7 +25,6 @@ slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 testBalloon-framework-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testballoon" }
 
 [plugins]
-com-github-sghill-distribution-sha = "com.github.sghill.distribution-sha:0.4.0"
 com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:3.9.10"
 com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:3.9.10"
 de-infix-testBalloon = "de.infix.testBalloon:1.2.1"

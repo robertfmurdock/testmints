@@ -1,5 +1,6 @@
 import com.zegreatrob.tools.dashboard.MergeJUnitCounts
 plugins {
+    id("com.zegreatrob.testmints.plugins.js-test-dependencies")
     base
     alias(libs.plugins.com.zegreatrob.tools.dashboard.test.summary)
 }

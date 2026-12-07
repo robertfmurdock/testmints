@@ -19,7 +19,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: current
-      - run: gradle wrapper --distribution-type bin
+      - name: Regenerate wrapper with the official distribution checksum
+        shell: bash
+        run: |
+          version=$(gradle --version | awk '/^Gradle / { print $2 }')
+          checksum=$(curl -fsSL "https://services.gradle.org/distributions/gradle-${version}-bin.zip.sha256")
+          [[ "$checksum" =~ ^[0-9a-f]{64}$ ]]
+          gradle wrapper --gradle-version "$version" --distribution-type bin --gradle-distribution-sha256-sum "$checksum"
       - uses: gradle/actions/wrapper-validation@v4
       - name: Validate distribution checksum
         shell: bash

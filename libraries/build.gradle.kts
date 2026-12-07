@@ -2,7 +2,7 @@ import com.zegreatrob.tools.dashboard.MergeJUnitCounts
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec
 
 plugins {
-    alias(libs.plugins.com.github.sghill.distribution.sha)
+    id("com.zegreatrob.testmints.plugins.js-test-dependencies")
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
     id("com.zegreatrob.testmints.plugins.versioning")
     alias(libs.plugins.com.zegreatrob.tools.fingerprint)
