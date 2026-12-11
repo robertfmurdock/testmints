@@ -7,7 +7,7 @@ kotlinter-gradle = "org.jmailen.gradle:kotlinter-gradle:5.7.1"
 nl-littlerobots-vcu-plugin = "nl.littlerobots.vcu:plugin:1.1.2"
 
 [plugins]
-com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:4.1.0"
+com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:5.0.1"
 nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
 
 [versions]
