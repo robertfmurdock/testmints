@@ -85,9 +85,3 @@ tasks {
         into(projectResultPath)
     }
 }
-
-if (isMacRelease()) {
-    tasks.withType<AbstractPublishToMaven>().configureEach { onlyIf { false } }
-}
-
-fun Project.isMacRelease() = findProperty("release-target") == "mac"

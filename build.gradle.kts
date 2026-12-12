@@ -121,17 +121,4 @@ tasks {
     currentContributionData {
         mustRunAfter(tag)
     }
-    if (isMacRelease()) {
-        tag {
-            enabled = false
-        }
-        githubRelease {
-            enabled = false
-        }
-        release {
-            enabled = false
-        }
-    }
 }
-
-fun Project.isMacRelease() = findProperty("release-target") == "mac"

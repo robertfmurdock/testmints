@@ -19,8 +19,6 @@ jobs:
       ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
       SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
       SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-    outputs:
-      version: ${{ env.TAGGER_VERSION }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,64 +97,6 @@ jobs:
           contribution-file: build/digger/current.json
           cycle-time-from-first-commit: true
       - name: Collect Results
-        if: ${{ always() }}
-        run: ./gradlew collectResults
-      - uses: actions/upload-artifact@v7
-        if: ${{ always() }}
-        with:
-          name: test-output
-          path: |
-            build/test-output/
-            convention-plugins/build/test-results/test/
-            convention-plugins/build/reports/tests/test/
-      - name: Push result to Testspace server
-        if: ${{ github.ref == 'refs/heads/master' && always()}}
-        run: |
-          testspace $(find . -path *test-results* -name *.xml)
-  build-job-mac:
-    name: "Build Mac"
-    runs-on: macos-latest
-    needs: build-job
-    concurrency:
-      group: ${{ github.ref }}-mac
-      cancel-in-progress: true
-    env:
-      TAGGER_VERSION: ${{needs.build-job.outputs.version}}
-      GH_TOKEN: ${{ secrets.TESTMINTS_PAT }}
-      GITHUB_TOKEN: ${{ secrets.TESTMINTS_PAT }}
-      ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
-      ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
-      SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
-      SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-java@v5
-        with:
-          distribution: 'zulu'
-          java-version: '21'
-      - uses: testspace-com/setup-testspace@v1
-        if: ${{ github.ref == 'refs/heads/master' }}
-        with:
-          domain: robertfmurdock
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: ${{ github.ref != 'refs/heads/master' }}
-      - name: Release 🔨
-        run: |
-          ./gradlew release \
-          -Pversion=${{ env.TAGGER_VERSION }} \
-          -Prelease-target=mac \
-          --scan \
-          --no-configuration-cache \
-          -x :plugins:publish \
-          -x :plugins:initializeSonatypeStagingRepository \
-          -x :plugins:closeSonatypeStagingRepository \
-          -x :plugins:action-mint-plugin:publishPlugins \
-          -x :plugins:mint-logs-plugin:publishPlugins
-      - name: Collect Test Results
         if: ${{ always() }}
         run: ./gradlew collectResults
       - uses: actions/upload-artifact@v7
