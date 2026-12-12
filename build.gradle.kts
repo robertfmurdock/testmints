@@ -48,6 +48,13 @@ dashboardTestSummary {
 tagger {
     releaseBranch = "master"
     githubReleaseEnabled.set(true)
+    githubReleaseDraft.set(true)
+    githubReleaseAssets.from(
+        files(
+            layout.buildDirectory.file("aggregate-fingerprint.txt"),
+            layout.buildDirectory.file("aggregate-fingerprint-manifest.log"),
+        ).builtBy(tasks.aggregateFingerprints),
+    )
 }
 
 fingerprintConfig {
@@ -117,6 +124,12 @@ tasks {
     release {
         mustRunAfter(check, assemble)
         finalizedBy(publish, currentContributionData)
+    }
+    named("githubReleasePublish") {
+        if (!project.version.toString().contains("SNAPSHOT")) {
+            dependsOn(publish)
+            dependsOn(publishableBuilds.map { it.task(":closeAndReleaseSonatypeStagingRepository") })
+        }
     }
     currentContributionData {
         mustRunAfter(tag)
