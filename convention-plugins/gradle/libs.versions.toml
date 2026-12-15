@@ -3,11 +3,11 @@ bouncycastle-openpgp = "org.bouncycastle:bcpg-jdk18on:1.87"
 gradle-nexus-publish-plugin = "io.github.gradle-nexus:publish-plugin:2.0.0"
 kotlin-bom = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
-kotlinter-gradle = "org.jmailen.gradle:kotlinter-gradle:5.7.1"
+kotlinter-gradle = "org.jmailen.gradle:kotlinter-gradle:6.0.0"
 nl-littlerobots-vcu-plugin = "nl.littlerobots.vcu:plugin:1.1.2"
 
 [plugins]
-com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:5.2.0"
+com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:5.4.0"
 nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
 
 [versions]
