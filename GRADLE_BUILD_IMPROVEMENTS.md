@@ -6,13 +6,14 @@ entry records the checks for the commit that contains it.
 ## Commit gate
 
 Use Java 21. Run the focused checks for the checkpoint, then run the root
-composite build from clean outputs. The two Apple compilation exclusions
+composite build from clean outputs. The three Apple compilation exclusions
 match the main CI build.
 
 ```sh
 ./gradlew clean --no-build-cache --no-configuration-cache
 ./gradlew assemble check --no-build-cache --no-configuration-cache \
   -x :plugins-test:mint-action-test:compileTestKotlinIosArm64 \
+  -x :plugins-test:mint-action-test:compileTestKotlinIosSimulatorArm64 \
   -x :plugins-test:mint-action-test:compileTestKotlinMacosArm64
 git diff --check
 ```
