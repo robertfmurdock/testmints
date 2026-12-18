@@ -1,9 +1,23 @@
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+
 plugins {
     id("com.zegreatrob.testmints.plugins.publish")
     id("com.zegreatrob.testmints.plugins.platforms")
 }
 
 kotlin {
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("native") {
+                group("linuxAndMingw") {
+                    group("linux") { withLinux() }
+                    group("mingw") { withMingw() }
+                }
+            }
+        }
+    }
+
     js {
         val compilation = compilations["test"]
         binaries.executable(compilation)
@@ -43,7 +57,6 @@ kotlin {
         }
     }
 }
-
 
 dependencies {
     jvmTestImplementation(libs.slf4j.simple)

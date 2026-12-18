@@ -1,6 +1,7 @@
 package com.zegreatrob.testmints.plugins
 
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     id("com.zegreatrob.testmints.plugins.multiplatform")
@@ -43,9 +44,11 @@ tasks {
         systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
         useJUnitPlatform()
     }
-    for (target in listOf("LinuxArm64", "LinuxX64", "MingwX64")) {
-        val signing = named { it == "sign${target}Publication" }
-        named("compileTestKotlin$target") { mustRunAfter(signing) }
-        named("linkDebugTest$target") { mustRunAfter(signing) }
-    }
+}
+
+kotlin.targets.withType<KotlinNativeTarget>().configureEach {
+    val target = name.replaceFirstChar { it.uppercaseChar() }
+    val signing = tasks.named { it == "sign${target}Publication" }
+    tasks.named("compileTestKotlin$target") { mustRunAfter(signing) }
+    tasks.named("linkDebugTest$target") { mustRunAfter(signing) }
 }
