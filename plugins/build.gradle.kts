@@ -1,11 +1,11 @@
 import com.zegreatrob.tools.dashboard.MergeJUnitCounts
-import nl.littlerobots.vcu.plugin.versionSelector
 
 plugins {
     base
     id("com.zegreatrob.testmints.plugins.sonatype-publishing")
     `maven-publish`
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
+    id("com.zegreatrob.testmints.plugins.versioning")
     alias(libs.plugins.com.zegreatrob.tools.fingerprint)
     alias(libs.plugins.com.zegreatrob.tools.dashboard.test.summary)
 }
@@ -54,13 +54,6 @@ tasks {
     }
     clean {
         dependsOn(provider { (getTasksByName("clean", true) - this).toList() })
-    }
-}
-
-versionCatalogUpdate {
-    val rejectRegex = "^.*[0-9.]+[0-9](-RC|-M[0-9]*|-RC[0-9]*.*|.*-beta.*|.*-Beta.*|.*-alpha.*)$".toRegex()
-    versionSelector { versionCandidate ->
-        !rejectRegex.matches(versionCandidate.candidate.version)
     }
 }
 
