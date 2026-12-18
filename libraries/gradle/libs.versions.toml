@@ -2,7 +2,7 @@
 junit = "6.1.3"
 kotlin-logging = "8.0.7"
 kotlin-toolchain = "2.5.0"
-kotlinx-coroutines = "1.11.0"
+kotlinx-coroutines = "1.12.0-rc01"
 kotlinx-serialization = "1.13.0"
 slf4j = "2.0.20"
 testballoon = "1.2.1"
@@ -13,7 +13,7 @@ junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api", version.re
 junit-jupiter-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit" }
 kotlin-bom = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin-toolchain" }
 kotlin-logging = { module = "io.github.oshai:kotlin-logging", version.ref = "kotlin-logging" }
-kotlinpoet-ksp = "com.squareup:kotlinpoet-ksp:2.4.0"
+kotlinpoet-ksp = "com.squareup:kotlinpoet-ksp:2.5.0"
 kotlinx-coroutines-bom = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-bom", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
@@ -25,7 +25,7 @@ slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 testBalloon-framework-core = { module = "de.infix.testBalloon:testBalloon-framework-core", version.ref = "testballoon" }
 
 [plugins]
-com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:5.7.1"
-com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:5.7.1"
+com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:5.9.0"
+com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:5.9.0"
 de-infix-testBalloon = "de.infix.testBalloon:1.2.1"
 nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
