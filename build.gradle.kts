@@ -1,4 +1,5 @@
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 plugins {
     id("com.zegreatrob.testmints.plugins.versioning")
@@ -61,6 +62,15 @@ fingerprintConfig {
     includedBuilds = listOf("libraries", "plugins")
 }
 
+// Recheck the Central quota pause when Gradle reuses the configuration cache.
+abstract class MavenReleasesPaused : ValueSource<Boolean, ValueSourceParameters.None> {
+    companion object {
+        val resumeOn: LocalDate = LocalDate.parse("2027-01-01")
+    }
+
+    override fun obtain() = LocalDate.now(ZoneOffset.UTC).isBefore(resumeOn)
+}
+
 tasks {
     assemble {
         dependsOn(aggregateFingerprints)
@@ -73,14 +83,15 @@ tasks {
     val pluginsTestBuild = gradle.includedBuild("plugins-test")
     val catalogOwnerBuilds = publishableBuilds + gradle.includedBuild("convention-plugins")
     val includedBuilds = catalogOwnerBuilds + pluginsTestBuild
+    val stable = !project.version.toString().contains("SNAPSHOT")
+    val mavenReleasesPaused = providers.of(MavenReleasesPaused::class) {}
     val publish = register("publish") {
         group = "publishing"
         description = "Publishes the libraries and Gradle plugins."
         mustRunAfter(check)
-        // Pause snapshot publication through Sunday, November 15, 2026.
-        val snapshotPublishingPaused = project.version.toString().contains("SNAPSHOT") &&
-            providers.provider { LocalDate.now() < LocalDate.of(2026, 11, 16) }.get()
-        if (!snapshotPublishingPaused) {
+        if (stable && mavenReleasesPaused.get()) {
+            logger.lifecycle("Central quota reached. Stable Maven and Gradle plugin publishing paused until ${MavenReleasesPaused.resumeOn} UTC.")
+        } else {
             dependsOn(provider { publishableBuilds.map { it.task(":publish") } })
         }
     }
@@ -126,7 +137,7 @@ tasks {
         finalizedBy(publish, currentContributionData)
     }
     named("githubReleasePublish") {
-        if (!project.version.toString().contains("SNAPSHOT")) {
+        if (stable && !mavenReleasesPaused.get()) {
             dependsOn(publish)
             dependsOn(publishableBuilds.map { it.task(":closeAndReleaseSonatypeStagingRepository") })
         }
