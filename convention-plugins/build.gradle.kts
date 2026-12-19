@@ -60,8 +60,13 @@ versionCatalogUpdate {
         keepUnusedVersions.set(true)
     }
     val rejectRegex = "^[0-9.]+[0-9](-RC.*|-M[0-9]*|.*-beta.*|.*-alpha.*)$".toRegex(RegexOption.IGNORE_CASE)
+    val excludedVersions = rootDir.resolve("../gradle/vcu-exclusions.txt")
+        .readLines()
+        .map { it.substringBefore('#').trim() }
+        .toSet()
     versionSelector { versionCandidate ->
-        !rejectRegex.matches(versionCandidate.candidate.version)
+        !rejectRegex.matches(versionCandidate.candidate.version) &&
+            versionCandidate.candidate.displayName !in excludedVersions
     }
 }
 
