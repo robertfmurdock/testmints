@@ -34,6 +34,16 @@ Even an exact price assertion can require navigating checkout for every discount
 
 Prefer helpers that arrange a reusable world or name a stable assertion while leaving registration and the subject action visible. Use named, branch-free case tables for uniform input-to-outcome mappings. Keep fresh mutable collaborators in each case's setup.
 
+### Make the relationships visible
+
+**What’s the same, what’s distinct, and how does that change the expected result?** Try describing the scenario in the caller’s words. Use those words to name the people or things involved. When reviewing a passing test, see if you can tell the same story without opening a helper.
+
+Suppose each guest should get one invitation. Alex appears on two guest lists. Another guest is also named Alex but has a different email address. Use the same `alex` on both lists and add `otherAlex` to just one. Send the invitations and check that each address received exactly one.
+
+**Could one result stand in for another and still pass?** A total of two invitations would pass if both went to `alex`. Comparing the set of recipients would miss an extra invitation. Compare the full list of addresses, keeping duplicates and ignoring order.
+
+If the rule is hard to see, try another phrasing. Compare what a reader can see and which mistakes each version catches. For a single guest, a direct check that they received one invitation may already say everything you need.
+
 ## Name the behavior
 
 Read the test name in its enclosing context and predict what the body should show. Then read the body on its own and check whether you’d give it roughly the same name.

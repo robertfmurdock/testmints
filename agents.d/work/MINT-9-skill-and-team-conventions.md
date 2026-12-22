@@ -84,6 +84,16 @@ its own judgment.
   would decline the extra case? Keep that explanation consistent when
   switching between projects and see whether the recommendation changes.
 
+- Handoff from [MINT-7](../work_completed/MINT-7-caller-vocabulary.md).
+  The guest lists give a familiar example if the skill needs one. Suppose
+  the existing test already checks that each Alex gets one invitation.
+  Would a separate test for two guests with the same name add evidence?
+  Now change only the existing assertion to a total of two. Sending both
+  invitations to one Alex would pass. A reviewer can explain that gap and
+  strengthen the existing assertion under either team's conventions.
+  Keep the full comparison of team policies on the card if a short
+  question teaches the principle in the skill.
+
 ## Outcome
 
 Open. Start with the writing and review advice under “Check that the
