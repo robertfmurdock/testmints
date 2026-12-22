@@ -1,3 +1,18 @@
+# Repository guidance
+
+Follow the links that match the task. Keep each convention in one place.
+Cards and investigation logs preserve decisions and evidence. Check current
+code before relying on them for present behavior.
+
+- For production code, lifecycle semantics, DSLs and API changes, read
+  [library design](agents.d/context/LIBRARY_DESIGN.md).
+- For validation, build logic, dependencies, tooling, CI or publication, read
+  [Gradle and verification](agents.d/context/GRADLE.md).
+- For documentation, verify changed links and anchors, check examples against
+  the supported API and follow the surrounding style. Keep repository process
+  in this file and `agents.d/`. The distributed skill, README and user guides
+  have their own audiences. Change them only when the task includes them.
+
 # Work cards
 
 For substantive work, use the [Work Cards skill](.agents/skills/work-cards/SKILL.md)
@@ -6,7 +21,14 @@ from the root. Resume a matching card from its execution log or request a new ID
 with `./gradlew nextWorkCardId --prefix=MINT -q`. Routine automated updates and
 trivial edits can skip a card.
 
-# Test naming
+# Testing
+
+When changing behavior or writing, reviewing or refactoring tests, use the
+[TestMints skill](skills/testmints/SKILL.md) and [testing guide](agents.d/context/TESTING.md).
+Use the tracked skill as the reference when an installed copy differs.
+Use TestMints to test TestMints.
+
+## Test naming
 
 Default to naming the distinguishing input or starting condition first, then the observable outcome. Prefer `whenExerciseReturnsNullItStillRunsVerify` for the case where a null result is what sets the test apart.
 
@@ -16,6 +38,6 @@ Read the name together with its enclosing class, suite, or case table. If that c
 
 Add a test case when it exposes a distinct way the implementation can violate the intended behavior and would require an implementation improvement to pass. A representative case can illustrate a simple rule. Avoid adding cases solely to increase coverage.
 
-## Dependency override cleanup
+# Dependency override cleanup
 
 When updating Kotlin or refreshing its Kotlin/JS test dependencies, review the temporary security overrides. The [Dependabot remediation log](DEPENDABOT_REMEDIATION_LOG.md#removing-the-temporary-overrides) lists their locations, the conditions for removal, and the verification commands.

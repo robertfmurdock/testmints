@@ -29,7 +29,31 @@ Keep historical decisions in place. Link relevant evidence such as the
 [lifecycle](../../LIFECYCLE_HARDENING_LOG.md), [cleanup](../../CLOSEABLE_CONTEXT_LOG.md)
 or [dependency remediation](../../DEPENDABOT_REMEDIATION_LOG.md) logs.
 
+## Scope and evidence
+
+Use the existing six headings. Keep the detail proportional to the change.
+
+- In Goal and Flow, name the caller, what they can do and the observable
+  result. For an investigation, state the decision the evidence will inform.
+  Separate findings and recommendations from decisions the maintainer made.
+  A review request alone leaves adoption open.
+- In Constraints and acceptance evidence, say what each important check
+  proves and what it misses. For a defect, explain how it escaped and which
+  assertion now catches it. Identify any needed external evidence early.
+- Plan independently useful steps. Keep changes together when separating
+  them would leave callers broken. Update the plan and execution log when
+  evidence changes the approach. Record consequential mistakes and their
+  corrections, including any remaining impact.
+
 ## Finish
+
+Review the combined change across commits and uncommitted files against
+the original goal and subsequent clarifications. Trace affected callers,
+check for duplicated decisions and remove temporary scaffolding. For tests,
+apply the [final suite review](TESTING.md#review-the-final-suite-twice).
+After fixes, repeat affected reviews and [verification](GRADLE.md#verification).
+Put lasting conventions in the relevant [repository guidance](../../AGENTS.md)
+when in scope. Keep the card as evidence of what happened.
 
 Record the outcome and verification. Run
 `./gradlew findWorkCardReferences --card=MINT-1 -q` and search for the filename
