@@ -23,3 +23,11 @@ We discussed whether a different implementation would have satisfied the same mo
 > yeah and in some ways agents can express similar pressure as expensiveness in various forms.
 
 The [design note](feature-documentation.md#what-made-you-want-it-to-work-that-way) explores one interpretation of that pressure. How well the questions work for agents remains open.
+
+## 2026-12-22 — Quality of the shared skill
+
+While reviewing the [MINT-14 revision](../../../agents.d/work_completed/MINT-14-reviewing-feature-expectations.md), RoB reiterated the minimum quality for the skill as a whole.
+
+> rememer we have to keep the skill at 9/10 or better quality
+
+The [shared skill](../../../skills/testmints/SKILL.md) now opens with the purpose of an executable example. How to calibrate the rating remains open.

@@ -40,10 +40,18 @@ suite unless a harness can assert on the runner's result.
 
 ### What distinguishes absence, timing and repetition?
 
-Consider the tracked job and reporter in
-[AsyncMintsTest](../../libraries/async/src/commonTest/kotlin/com/zegreatrob/testmints/async/AsyncMintsTest.kt).
-A flag initialized to `finishedTooEarly = false` also passes when the callback
-never fires. Choose the observation according to the promise.
+In
+[AsyncMintsTest](../../libraries/async/src/commonTest/kotlin/com/zegreatrob/testmints/async/AsyncMintsTest.kt),
+`exerciseFinishWaitsForTrackedExerciseJobs` asks when a reporter can announce
+that exercise is over. Changing how the dispatcher waits is fine if the
+tracked work still settles first. Accepting an early `exerciseFinish()` would
+let reporters announce completion while that work is still running.
+
+Keep the job and reporter in the same run. Separate checks that the job
+eventually settled and the reporter eventually fired would pass in either
+order. Record what the reporter saw inside the callback. The current test’s
+`exerciseFinishedBeforeJobSettled` starts false, so a missing callback would
+also pass. Choose the observation according to the promise.
 
 | Promise | Evidence | Mistake it catches |
 | --- | --- | --- |
