@@ -19,7 +19,15 @@ When untangling scenarios, describe each starting state, action and observable r
 
 Keep several effects of one action together, such as an unmount aborting a request and preventing later polls. Keep a sequence intact when the relationship between actions is the behavior, as with replay or idempotence.
 
-Use the narrowest interface that exercises the contract. Reading a prebuilt file tells you what it contains. To check that schema generation is deterministic across input orders, call the serializer with the same entries in different orders and compare the results. If delivery matters too, exercise the build and compare the delivered bytes with the expected output. Reuse existing tests where practical and preserve distinct evidence when consolidating.
+Use the narrowest interface that exercises the contract and makes the caller’s expectations clear. Reading a prebuilt file tells you what it contains. To check that schema generation is deterministic across input orders, call the serializer with the same entries in different orders and compare the results. If delivery matters too, exercise the build and compare the delivered bytes with the expected output. Reuse existing tests where practical and preserve distinct evidence when consolidating.
+
+### Can you still see the decision?
+
+Suppose a release owner retries an upload. The same version already exists with different contents. A quick check that the hashes differ might catch the same comparison bug as the retry test. It would pass whether the publisher overwrote the artifact, reused it, or reported a conflict.
+
+It’s easy to ask “Do the hashes match?” Would it help the release owner to ask “What would happen if I tried again?” If the publisher already answers that question, check for a conflict there. Otherwise, check for it on retry.
+
+Either way, check that the published contents stay unchanged after the retry. The publisher could overwrite the artifact before reporting a conflict.
 
 ## What does the hard part prove?
 
