@@ -1,3 +1,11 @@
+# Work cards
+
+For substantive work, use the [Work Cards skill](.agents/skills/work-cards/SKILL.md)
+and [checklist](agents.d/context/WORK_CHECKLIST.md). Run `./gradlew listWorkCards -q`
+from the root. Resume a matching card from its execution log or request a new ID
+with `./gradlew nextWorkCardId --prefix=MINT -q`. Routine automated updates and
+trivial edits can skip a card.
+
 # Test naming
 
 Default to naming the distinguishing input or starting condition first, then the observable outcome. Prefer `whenExerciseReturnsNullItStillRunsVerify` for the case where a null result is what sets the test apart.

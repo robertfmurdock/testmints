@@ -8,10 +8,15 @@ plugins {
     alias(libs.plugins.com.zegreatrob.tools.digger)
     alias(libs.plugins.com.zegreatrob.tools.fingerprint)
     alias(libs.plugins.com.zegreatrob.tools.dashboard.test.summary)
+    alias(libs.plugins.com.zegreatrob.tools.work.cards)
     base
 }
 
 group = "com.zegreatrob.testmints"
+
+workCards {
+    exampleFile.set("agents.d/context/WORK_CARD_EXAMPLE.md")
+}
 
 val includedBuildVerificationDependencies = configurations.dependencyScope("includedBuildVerificationDependencies")
 
