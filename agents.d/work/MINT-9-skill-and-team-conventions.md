@@ -70,6 +70,19 @@ its own judgment.
   This bounds discovery while letting teams document only the decisions
   where consistency matters. Refine the threshold for flagging gaps using
   the contrasting reviews above.
+- Design review after MINT-6. The naming section gives readers a question
+  they can answer from the test and leaves spelling to the project. Try
+  the same approach for regressions. “Which assertion fails with the bug
+  present, and why?” works whether the fix came first or last. Contrast
+  “before changing the implementation” with “await completion before
+  checking the result.” Only the latter describes an ordering the test
+  itself may depend on.
+- The review advice treats “would require an implementation improvement”
+  as a general reason to recommend a case. The design notes identify it
+  as RoB’s preference. Try a documented limit that already works. Can the
+  reviewer explain what the example would protect even in a project that
+  would decline the extra case? Keep that explanation consistent when
+  switching between projects and see whether the recommendation changes.
 
 ## Outcome
 

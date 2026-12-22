@@ -43,6 +43,15 @@ See [issue #707](https://github.com/robertfmurdock/testmints/issues/707).
 
 - Read #707 and the current skill. Reusing a filename through the phases
   can still hide the distinction between producer identity and archive name.
+- Design review after MINT-6. The phase guidance explains how to carry
+  values through a test. It says less about how a reader can tell which
+  relationships matter. Try the skill’s two-way naming check here. Hide
+  the test name and ask a reader why two routes should count once while
+  two identical filenames should count twice. Can they answer from the
+  setup and assertions without tracing string operations through a helper?
+  Conversely, given only the name, what evidence would they expect?
+  Check separately which assertion would catch a lost producer masked
+  by a duplicate. Clearer fixture names alone cannot fix a weak count.
 
 ## Outcome
 

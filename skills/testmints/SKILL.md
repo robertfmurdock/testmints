@@ -11,13 +11,19 @@ Prioritize evidence that detects a broken contract, then make the contract clear
 
 ## Find the behavior and its owner
 
-- Before rewriting a muddy scenario, map each meaningful assertion to the action it provides evidence for and the subject that owns that behavior. Look for actions hidden in setup or verification and for checkpoints that belong to different transitions.
-- For each transition, ask what must already be true, what action changes it, and what observable result proves the change. Arrange and await earlier transitions in setup when they establish the starting state. If two transitions each have their own observable contract, give each its own scenario. Keep several observations of one action together. Keep sequences intact when the ordering or relationship itself is the behavior, such as replay or idempotence.
-- Use the narrowest interface that still exercises each contract. A parent test can prove that a child is wired in while the child test proves its detailed behavior. Keep integrated evidence for behavior that depends on the interaction. Move assertions to existing tests where practical and preserve distinct evidence when consolidating.
+Trace each meaningful assertion back to the action it checks and the subject that owns the behavior. Look for actions hidden in setup or verification. For each transition, ask what must already be true, what changes it, and how a caller can tell.
 
-For example, “times out a request and polls again” can be two scenarios. Start with a pending request, advance to its deadline in exercise, and verify the abort. In the recovery test, arrange a request whose timeout has already settled, advance to the next poll in exercise, and verify that a new request completes. Several effects of a single unmount, such as aborting the pending request and preventing later polling, can stay together.
+Give independent transitions their own scenarios. For “times out a request and polls again,” start with a pending request, advance to its deadline, and verify the abort. In the recovery scenario, arrange and await the timeout in setup, advance to the next poll, and verify that a new request completes.
 
-For example, a test titled “generates a deterministic schema” used `readFile(...)` as its exercise on a prebuilt file. Move content assertions to a scenario that calls the serializer and inspects its output. If the contract promises stable output across input order, feed the serializer the same entries in different orders and compare the results. If delivery is a separate contract, exercise the build or publication path and check the delivered bytes against the expected output. A file read can collect evidence for either scenario.
+Keep several effects of one action together, such as an unmount aborting a request and preventing later polls. Keep a sequence intact when the relationship between actions is the behavior, as with replay or idempotence.
+
+Use the narrowest interface that exercises the contract. Reading a prebuilt file tells you what it contains. To check that schema generation is deterministic across input orders, call the serializer with the same entries in different orders and compare the results. If delivery matters too, exercise the build and compare the delivered bytes with the expected output. Reuse existing tests where practical and preserve distinct evidence when consolidating.
+
+## What does the hard part prove?
+
+When a test is hard to arrange, run, or observe, ask which part of the promise requires that work. Keep integrated evidence when the interaction itself matters. If no existing interface lets a caller exercise a decision directly, describe the interaction that would help and what it would save. Leave production design changes to the team.
+
+Even an exact price assertion can require navigating checkout for every discount case. Could a caller supply a basket and a discount and check the quoted total directly? A checkout test would still show that shoppers see the quoted price.
 
 ## Make the phases tell the story
 
@@ -47,7 +53,11 @@ Coverage alone is insufficient reason to add a case. If the only way you can mak
 - **Reviewing:** When the evidence is weak, prefer strengthening an existing scenario. Recommend a new case when it demonstrates a distinct way the implementation can fall short of behavior worth maintaining and would require an implementation improvement to pass. For tangled tests, describe the proposed scenarios by starting state, action, and observable evidence. Explain where the existing assertions would go.
 - **Writing or changing tests:** For a regression, reproduce the known bad behavior at the closest meaningful interface before changing the implementation, then rerun the same test after the fix. For a new or materially changed contract, check the scenario against the prior behavior or a small reversible fault grounded in the production code where practical. Confirm the intended observable assertion fails, restore any temporary fault, and rerun green.
 
-Isolate the condition the test claims to prove. A throttle test must make the action otherwise eligible so that a separate eligibility rule cannot also suppress it. A late-result cancellation test must deliver the late result and observe what happens. If the real boundary is unavailable, record the limitation and the nearest representative evidence.
+Isolate the condition the test claims to prove. A throttle test must make the action otherwise eligible so that a separate eligibility rule cannot also suppress it.
+
+To prove an action is suppressed, give it a chance to happen. If a build ends before the next scheduled update, silence after a server rejection proves little. A caller could attempt another update on the same rejected run, finish it, and check that neither action sent a request. The real build still matters for proving the scheduler triggers updates.
+
+If the real boundary is unavailable, record the limitation and the nearest representative evidence.
 
 ## Library references
 
