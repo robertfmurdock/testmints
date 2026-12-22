@@ -1,0 +1,77 @@
+// Use from a Kotlin 2.5 multiplatform project testing against a published TestMints
+// dependency built with relative KLIB paths. In a multi-project build, use :module:debugTestMints.
+// ./gradlew -I /path/to/testmints/gradle/debug-testmints.gradle --no-configuration-cache -Pkotlin.compiler.execution.strategy=in-process debugTestMints
+// Start the Node debugger on the copied JS test entry or call startUnitTests() on
+// the Wasm test module. Start LLDB in the printed Native source directory.
+gradle.beforeProject { project ->
+    if (gradle.parent != null) return
+    project.pluginManager.withPlugin('org.jetbrains.kotlin.multiplatform') {
+        project.tasks.named { it == 'compileTestDevelopmentExecutableKotlinWasmJs' }.configureEach { link ->
+            // The in-process linker resolves relative KLIB paths from the Gradle daemon directory.
+            def daemon = new File(gradle.gradleUserHomeDir, "daemon/${gradle.gradleVersion}")
+            link.compilerOptions.freeCompilerArgs.add('-Xwasm-source-map-include-mappings-from-unavailable-sources')
+            link.compilerOptions.freeCompilerArgs.add("-source-map-base-dirs=" + daemon + File.pathSeparator + project.projectDir)
+        }
+
+        project.tasks.register('debugTestMints') { task ->
+            task.group = 'verification'
+            task.description = 'Prepare test executables and matching published TestMints sources for debugging.'
+            def os = System.getProperty('os.name')
+            def arm = System.getProperty('os.arch') in ['aarch64', 'arm64']
+            def host = os.startsWith('Mac') ? 'macos' : os.startsWith('Windows') ? 'mingw' : 'linux'
+            def nativeTarget = host + (arm ? 'Arm64' : 'X64')
+            def links = [
+                js: 'jsTestTestDevelopmentExecutableCompileSync',
+                wasmJs: 'wasmJsTestTestDevelopmentExecutableCompileSync',
+                (nativeTarget): 'linkDebugTest' + nativeTarget.capitalize(),
+            ].findAll { target, name -> project.tasks.names.contains(name) }
+            task.dependsOn(links.values())
+            task.doLast {
+                if (links.isEmpty()) throw new GradleException('No supported Kotlin test target in ' + project.path)
+                def prepared = false
+                links.each { target, name ->
+                    def nativeTest = name.startsWith('link')
+                    def configuration = target + (nativeTest ? 'TestCompileKlibraries' : 'TestCompileClasspath')
+                    def classpath = project.configurations.getByName(configuration)
+                    def sources = classpath.incoming.artifactView {
+                        withVariantReselection()
+                        componentFilter { it instanceof ModuleComponentIdentifier && it.group == 'com.zegreatrob.testmints' }
+                        attributes {
+                            classpath.attributes.keySet().each { key -> attribute(key, classpath.attributes.getAttribute(key)) }
+                            attribute(Category.CATEGORY_ATTRIBUTE, project.objects.named(Category, Category.DOCUMENTATION))
+                            attribute(DocsType.DOCS_TYPE_ATTRIBUTE, project.objects.named(DocsType, DocsType.SOURCES))
+                            attribute(Usage.USAGE_ATTRIBUTE, project.objects.named(Usage, 'kotlin-runtime'))
+                        }
+                    }.artifacts.artifacts
+                    if (sources.empty) return
+                    // Preserve the depth of compileSync for existing relative consumer source paths.
+                    def path = nativeTest ? target : target + '/test/testDevelopmentExecutable/kotlin'
+                    def build = project.layout.buildDirectory
+                    def directory = build.dir('testmintsDebug/' + path).get().asFile
+                    project.sync {
+                        into directory
+                        if (!nativeTest) from build.dir('compileSync/' + path)
+                        if (target == 'wasmJs') from('src') { include '**/*.kt'; into 'src' }
+                        sources.each { artifact ->
+                            def suffix = target == 'wasmJs' ? 'wasm-js' : target.toLowerCase(Locale.ROOT)
+                            def nameOnDisk = artifact.id.componentIdentifier.module
+                            def module = nameOnDisk.endsWith("-" + suffix) ? nameOnDisk.dropRight(suffix.size() + 1) : nameOnDisk
+                            from(project.zipTree(artifact.file)) {
+                                include '*Main/**/*.kt'
+                                includeEmptyDirs = false
+                                eachFile { file ->
+                                    def parts = file.path.split('/', 2)
+                                    file.path = module + '/src/' + parts[0] + '/kotlin/' + parts[1]
+                                }
+                            }
+                        }
+                    }
+                    prepared = true
+                    println target + ' debug directory ' + directory
+                    if (nativeTest) println 'Start LLDB there with ' + project.tasks.getByName(name).outputFile.get()
+                }
+                if (!prepared) throw new GradleException('No published TestMints sources for ' + project.path)
+            }
+        }
+    }
+}

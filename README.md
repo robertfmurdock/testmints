@@ -143,6 +143,28 @@ An essay about what the right priorities should be when writing tests.
 
 An essay about an attempt to embed those priorities in the test code itself.
 
+## Debug a published dependency
+
+For TestMints releases built with relative KLIB paths, download the
+[debug init script](gradle/debug-testmints.gradle) and run this from your
+Kotlin Multiplatform consumer. Replace the path with the saved file.
+For a subproject, use its task path, such as `:app:debugTestMints`.
+
+```sh
+./gradlew -I /path/to/debug-testmints.gradle --no-configuration-cache \
+  -Pkotlin.compiler.execution.strategy=in-process debugTestMints
+```
+
+The task prepares test executables and matching source JAR contents under
+`build/testmintsDebug`. It leaves your build files unchanged. Use the printed
+directories to launch the JS test entry in Node or import the Wasm test
+module and call `startUnitTests()`. For Native, start LLDB in the printed
+source directory with the test executable the task reports.
+
+Verified with Gradle 9.9.4, Kotlin 2.5.0 and the default JS, Wasm JS and
+macOS arm64 target names. Older KLIBs with absolute source paths can still
+point to the original checkout.
+
 ## Agent skill
 
 Install the [Testmints skill](skills/testmints/) for guidance on writing and reviewing tests with

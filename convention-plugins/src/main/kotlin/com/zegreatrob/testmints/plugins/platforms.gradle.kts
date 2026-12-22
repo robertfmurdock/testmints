@@ -1,6 +1,7 @@
 package com.zegreatrob.testmints.plugins
 
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
@@ -27,6 +28,18 @@ kotlin {
     linuxArm64()
     linuxX64()
     mingwX64()
+
+    // Keep the module name so consumer debuggers can distinguish dependency sources.
+    val klibBase = rootDir.absolutePath
+    targets.configureEach {
+        if (platformType in setOf(KotlinPlatformType.js, KotlinPlatformType.wasm, KotlinPlatformType.native)) {
+            compilations.named("main") {
+                compileTaskProvider.configure {
+                    compilerOptions.freeCompilerArgs.add("-Xklib-relative-path-base=$klibBase")
+                }
+            }
+        }
+    }
 
     sourceSets {
         getByName("jvmTest") {
