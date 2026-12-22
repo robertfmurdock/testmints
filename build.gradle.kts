@@ -1,3 +1,4 @@
+import com.zegreatrob.tools.workcards.NextWorkCardTask
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -16,6 +17,10 @@ group = "com.zegreatrob.testmints"
 
 workCards {
     exampleFile.set("agents.d/context/WORK_CARD_EXAMPLE.md")
+}
+
+tasks.named<NextWorkCardTask>("nextWorkCardId") {
+    prefix.convention("MINT")
 }
 
 val includedBuildVerificationDependencies = configurations.dependencyScope("includedBuildVerificationDependencies")
