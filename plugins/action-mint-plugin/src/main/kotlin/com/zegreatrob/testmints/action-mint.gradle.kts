@@ -7,11 +7,9 @@ plugins {
 
 pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     configurations.matching { it.name.startsWith("ksp") && it.name != "ksp" }.all {
-        dependencies.add(project.dependencies.create("com.zegreatrob.testmints:action-processor:${PluginVersions.bomVersion}"))
+        dependencies.add(project.dependencies.create(PluginVersions.processor))
     }
-    dependencies {
-        "commonMainImplementation"("com.zegreatrob.testmints:action:${PluginVersions.bomVersion}")
-        "commonMainImplementation"("com.zegreatrob.testmints:action-async:${PluginVersions.bomVersion}")
-        "commonMainImplementation"("com.zegreatrob.testmints:action-annotation:${PluginVersions.bomVersion}")
+    PluginVersions.libraries.forEach { library ->
+        dependencies.add("commonMainImplementation", library)
     }
 }

@@ -1,0 +1,3 @@
+rootProject.name = 'stage'
+includeBuild 'libraries'
+includeBuild 'plugins'

@@ -156,3 +156,40 @@ tasks {
         mustRunAfter(tag)
     }
 }
+
+val publicationFixture = tasks.register<Sync>("prepareActionPublication") {
+    from("plugins-test/publication")
+    from(".") {
+        include("gradle.properties", "gradle/vcu-exclusions.txt")
+        listOf("convention-plugins", "libraries", "plugins").forEach {
+            include("$it/*.kts", "$it/gradle/**", "$it/src/main/**", "$it/*/*.kts", "$it/*/src/main/**", "$it/*/src/*Main/**")
+        }
+    }
+    into(layout.buildDirectory.dir("action-publication"))
+}
+
+val stageActionPublication = tasks.register<Exec>("stageActionPublication") {
+    environment("JAVA_HOME", System.getProperty("java.home"))
+    workingDir(publicationFixture.map { it.destinationDir })
+    dependsOn(publicationFixture)
+    commandLine("bash", "stage.sh", rootDir.resolve("gradlew"))
+}
+
+val checkActionMetadata = tasks.register<Exec>("checkActionMetadata") {
+    group = "verification"
+    dependsOn(stageActionPublication)
+    workingDir(publicationFixture.map { it.destinationDir })
+    commandLine("python3", "metadata.py")
+}
+
+val checkActionConsumer = tasks.register<Exec>("checkActionConsumer") {
+    group = "verification"
+    dependsOn(stageActionPublication)
+    environment("JAVA_HOME", System.getProperty("java.home"))
+    workingDir(publicationFixture.map { it.destinationDir })
+    commandLine("bash", "consume.sh", rootDir.resolve("gradlew"))
+}
+
+tasks.check {
+    dependsOn(checkActionMetadata, checkActionConsumer)
+}

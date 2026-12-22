@@ -31,3 +31,13 @@ dependencies {
 
     "functionalTestImplementation"(platform(libs.junit.bom))
 }
+
+val actionConstraints = listOf("action", "action-async", "action-annotation", "action-processor").map { module ->
+    dependencies.constraints.add("runtimeOnly", "com.zegreatrob.testmints:$module:$version")
+}
+
+tasks.named<Copy>("copyTemplates") {
+    val coordinates = actionConstraints.associate { it.name to "${it.group}:${it.name}:${it.version}" }
+    inputs.property("actionModules", coordinates)
+    filter<org.apache.tools.ant.filters.ReplaceTokens>("tokens" to coordinates)
+}

@@ -1,0 +1,24 @@
+pluginManagement {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = file('../repository') } }
+            filter { includeGroupByRegex 'com[.]zegreatrob[.]testmints([.].*)?' }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = file('../repository') } }
+            filter { includeGroup 'com.zegreatrob.testmints' }
+        }
+        mavenCentral()
+    }
+}
+rootProject.name = 'consumer'
+if (providers.gradleProperty('childMode').isPresent()) {
+    include 'child'
+    rootProject.buildFileName = 'deferred.gradle'
+}

@@ -1,0 +1,4 @@
+plugins {
+    id 'com.zegreatrob.testmints.action-mint'
+}
+apply from: '../verify.gradle'

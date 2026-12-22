@@ -1,0 +1,31 @@
+apply plugin: 'org.jetbrains.kotlin.multiplatform'
+kotlin {
+    jvm()
+    js { nodejs() }
+    sourceSets.jvmMain.kotlin.srcDir(rootProject.file('src'))
+}
+if (hasProperty('withBom')) {
+    dependencies {
+        commonMainImplementation platform('com.zegreatrob.testmints:testmints-bom:1.4')
+    }
+}
+
+tasks.register('verifyAction') {
+    dependsOn 'compileKotlinJvm'
+    doLast {
+        def resolved = { name ->
+            def config = configurations.getByName(name)
+            config.resolve()
+            config.incoming.resolutionResult.allComponents.collect { it.moduleVersion?.toString() }
+        }
+        ['jvmCompileClasspath', 'jsCompileClasspath'].each { name ->
+            def modules = resolved(name)
+            ['action': '1.0', 'action-async': '1.1', 'action-annotation': '1.2'].each { artifact, expected ->
+                assert modules.contains("com.zegreatrob.testmints:${artifact}:${expected}".toString())
+            }
+        }
+        def processor = ['1.4': '1.3', '1.6': '1.5'][pluginVersion]
+        assert resolved('kspKotlinJvmProcessorClasspath').contains("com.zegreatrob.testmints:action-processor:${processor}".toString())
+        assert !resolved('jvmRuntimeClasspath').any { it?.startsWith('com.zegreatrob.testmints:action-processor') }
+    }
+}

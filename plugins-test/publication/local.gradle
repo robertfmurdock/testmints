@@ -1,0 +1,29 @@
+beforeProject { p ->
+    // Simulate two plugin releases against independently versioned publications.
+    def versions = [
+        'action': '1.0',
+        'action-async': '1.1',
+        'action-annotation': '1.2',
+        'action-processor': ['1.4': '1.3', '1.6': '1.5'][p.rootProject.version.toString()],
+    ]
+    if (p.rootProject.name == 'testmints' && versions.containsKey(p.name)) {
+        p.version = versions[p.name]
+    }
+    if (p.name == 'action-mint-plugin') {
+        p.plugins.withId('java') {
+            p.configurations.runtimeOnly.dependencyConstraints.all { constraint ->
+                if (constraint.group == 'com.zegreatrob.testmints' && versions.containsKey(constraint.name)) {
+                    assert constraint.version == p.version.toString()
+                    constraint.version { require(versions[constraint.name]) }
+                }
+            }
+        }
+    }
+    p.plugins.withId('maven-publish') {
+        p.publishing.repositories.maven {
+            name = 'fixture'
+            url = new File(p.rootDir.parentFile, 'repository')
+        }
+        p.tasks.withType(org.gradle.plugins.signing.Sign).configureEach { enabled = false }
+    }
+}
