@@ -8,6 +8,12 @@ code before relying on them for present behavior.
   [library design](agents.d/context/LIBRARY_DESIGN.md).
 - For validation, build logic, dependencies, tooling, CI or publication, read
   [Gradle and verification](agents.d/context/GRADLE.md).
+- When reviewing or revising the TestMints skill or testing guidance, read
+  the [design notes](docs/design/testmints-skill/README.md) and relevant
+  entries in [RoB’s log](docs/design/testmints-skill/rob-log.md).
+  When RoB gives or revises lasting direction on testing, append a dated
+  entry quoting his words verbatim. Keep context and interpretation separate
+  from the quote. Link the resulting guidance or note what remains open.
 - For documentation, verify changed links and anchors, check examples against
   the supported API and follow the surrounding style. Keep repository process
   in this file and `agents.d/`. The distributed skill, README and user guides

@@ -2,6 +2,8 @@
 
 The [shared skill](../../../skills/testmints/SKILL.md) helps people write and review tests in any language, including projects that use ordinary code for all four phases. Its strongest opinions concern what a test proves and how clearly it communicates that behavior to the next reader.
 
+[Tests as executable feature documentation](feature-documentation.md) asks what makes a behavior worth preserving and how a reader can recognize that decision when an expectation changes. [RoB’s words on testing](rob-log.md) preserves the original discussion.
+
 ## Leave the development order to the team
 
 > **RoB:** “i don't want to get into the business of dictating the *process* of development to a team.”
