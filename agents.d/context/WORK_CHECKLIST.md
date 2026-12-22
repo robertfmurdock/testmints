@@ -19,6 +19,12 @@ as you go. Leave a clear next step when pausing.
 
 ## Start
 
+Before splitting work, ask **If every other proposed card were abandoned
+tomorrow, would we still be happy to have completed this one?** Aim for
+cards that can be implemented and verified in any order. Keep steps that
+only deliver value together on one card. If a dependency is unavoidable,
+name it and explain why.
+
 If no active card fits, run `./gradlew nextWorkCardId --prefix=MINT -q`.
 Write `agents.d/work/MINT-<number>-<slug>.md` using the six headings in
 [the example](WORK_CARD_EXAMPLE.md) (`./gradlew showWorkCardExample -q`).

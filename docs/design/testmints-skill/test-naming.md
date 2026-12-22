@@ -36,7 +36,7 @@ In [StringDiffTest](../../../libraries/mindiff/src/commonTest/kotlin/com/zegreat
 
 A name can state an observable rule that the body illustrates with a representative case. For example, a name can say that a much longer actual string produces a difference index and text. The body supplies one pair of strings and the expected index and text.
 
-Keep decisions about when to create additional test cases with the project. The skill can help reviewers check whether the example illustrates the named rule and whether its assertions would catch a plausible failure. Whether that failure merits a new case depends on the project’s testing conventions. RoB’s preference is to add a case when it would force an improvement to the implementation.
+[Leave case selection to the project](README.md#respect-the-projects-conventions). The skill can help reviewers check whether the example illustrates the named rule and whether its assertions would catch a plausible failure. Whether that failure merits a new case depends on the project’s testing conventions. RoB’s preference is to add a case when it would force an improvement to the implementation.
 
 ## Candidate skill wording
 
