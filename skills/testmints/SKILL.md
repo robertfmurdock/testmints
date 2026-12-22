@@ -15,6 +15,8 @@ Trace each meaningful assertion back to the action it checks and the subject tha
 
 Give independent transitions their own scenarios. For “times out a request and polls again,” start with a pending request, advance to its deadline, and verify the abort. In the recovery scenario, arrange and await the timeout in setup, advance to the next poll, and verify that a new request completes.
 
+When untangling scenarios, describe each starting state, action and observable result. Show where the existing assertions would go.
+
 Keep several effects of one action together, such as an unmount aborting a request and preventing later polls. Keep a sequence intact when the relationship between actions is the behavior, as with replay or idempotence.
 
 Use the narrowest interface that exercises the contract. Reading a prebuilt file tells you what it contains. To check that schema generation is deterministic across input orders, call the serializer with the same entries in different orders and compare the results. If delivery matters too, exercise the build and compare the delivered bytes with the expected output. Reuse existing tests where practical and preserve distinct evidence when consolidating.
@@ -58,16 +60,31 @@ Start with the observable behavior that earns the implementation’s complexity.
 
 If the expected result could already be true before exercise, ask whether skipping the subject action would still let verification pass. When it would, arrange a starting state where the expected result depends on the behavior under test.
 
-Coverage alone is insufficient reason to add a case. If the only way you can make it fail is to invent a special case or substantially complicate the production code, usually skip it. A known regression or an explicit behavior requirement can justify keeping it.
+**Which assertion fails with the bug present, and why?** A regression test should catch the bug at the closest meaningful interface and pass with the fix. Seeing the assertion fail while reproducing the bug tells you as much as seeing the same failure later against the buggy revision. If the test only fails to compile, you still don’t know whether it catches the bug.
 
-- **Reviewing:** When the evidence is weak, prefer strengthening an existing scenario. Recommend a new case when it demonstrates a distinct way the implementation can fall short of behavior worth maintaining and would require an implementation improvement to pass. For tangled tests, describe the proposed scenarios by starting state, action, and observable evidence. Explain where the existing assertions would go.
-- **Writing or changing tests:** For a regression, reproduce the known bad behavior at the closest meaningful interface before changing the implementation, then rerun the same test after the fix. For a new or materially changed contract, check the scenario against the prior behavior or a small reversible fault grounded in the production code where practical. Confirm the intended observable assertion fails, restore any temporary fault, and rerun green.
+For a new or changed contract, try the prior behavior or a small reversible fault grounded in the implementation when practical. Check why the assertion fails, restore any temporary change and confirm the test passes again.
 
 Isolate the condition the test claims to prove. A throttle test must make the action otherwise eligible so that a separate eligibility rule cannot also suppress it.
 
 To prove an action is suppressed, give it a chance to happen. If a build ends before the next scheduled update, silence after a server rejection proves little. A caller could attempt another update on the same rejected run, finish it, and check that neither action sent a request. The real build still matters for proving the scheduler triggers updates.
 
 If the real boundary is unavailable, record the limitation and the nearest representative evidence.
+
+## What would another case teach us?
+
+Try to name a mistake the proposed case would catch that the current suite would miss. If the invitation test checks only the total, strengthen it to check each address. Once it checks that both guests named Alex received one invitation each, what would a second same-name example add?
+
+Suppose a guest list accepts up to 50 people. A test with 20 guests would still pass if someone changed `size > 50` to `size >= 50` in the rejection rule. A passing example with 50 would catch that mistake and show readers exactly what “up to” means.
+
+**Does that need a new test?** If 20 just stands for a valid list, try 50 in its place. If the test with 20 also demonstrates a small-group discount, preserve that evidence. Usually skip cases that serve only to increase coverage or would require inventing a special branch to make them fail.
+
+### How does the team choose cases?
+
+For team preferences, use the instructions you’ve been given and the relevant guides they link to. There’s no need to search the repository for more rules.
+
+For routine choices, pick a representative value and move on. When the available guidance leaves room for substantially different suites, recommend one on the strength of the evidence. Say which choice was open, explain the preference you assumed and suggest where to record it for future reviews.
+
+> The guide covers naming and leaves case selection open. I’d give each documented limit an example because readers need to know whether the endpoint counts. I’d add that preference to the testing guide so the next reviewer can apply it too.
 
 ## Library references
 

@@ -94,7 +94,64 @@ its own judgment.
   Keep the full comparison of team policies on the card if a short
   question teaches the principle in the skill.
 
+- Compared the tracked skill with the design notes and local rules. Moved
+  the emphasis to what fails and what a case adds. Kept the exercise phase’s
+  completion requirement and left the local instructions and guide unchanged.
+- Walked through the following reviews on paper. Each used the revised skill
+  and only the stated project guidance for preferences. These are examples
+  of applying the text, not independent agent runs.
+  - With both invitations delivered to one Alex, the per-address check
+    expects one and sees two at that address. The same failure observed
+    before fixing delivery or on the buggy revision afterward, plus a pass
+    with the fix, establishes the same detection. A missing delivery API
+    prevents compilation and leaves detection unverified. A total of two
+    passes with the bug. Strengthen that check under either policy.
+  - Suppose lists of up to 50 guests are allowed, 20 is tested and 50
+    already works. Changing the guard from `size > 50` to `size >= 50`
+    would reject 50 while accepting 20. With an inline rule requiring
+    documented limits, add the 50-guest success case. With instructions
+    linking to a guide favoring one representative valid size, read that
+    guide and keep 20 alone, acknowledging the missed equality error.
+  - With only an input-first naming rule, suggest
+    `whenListHas50GuestsItAcceptsTheList`. With no supplied guidance,
+    make the same recommendation to add 50. In both reviews the available
+    instructions leave case selection open. Assume documented limits merit
+    examples because equality is easy to lose, and suggest recording whether
+    to do this across the suite. Neither review needs a policy search.
+    Choosing 19 or 20 as an ordinary valid size changes no evidence here.
+    Keep 20 without comment.
+- JDK 21 card reports and a filename search found no incoming references.
+- Verified local links and anchors in all three files and HTTP 200 for both
+  skill articles. `git diff --check` passed. The JDK 21 wrapper reports
+  listed MINT-9 only in the archive and returned its Outcome.
+
+- Follow-up editorial pass. Kept preferences out of the introduction and
+  worked through three choices with the same guests. Strengthen an assertion,
+  replace an arbitrary input with a limit, or keep both when the original
+  protects another promise. Evaluated both rejection predicates at 20 and 50.
+  Only 50 distinguishes them.
+- Independent reviews used fictional projects. For uploads of 1–100 bytes,
+  an inline endpoint rule led to two success examples. A linked guide asking
+  for one example per class led to replacing 32 with 100 and acknowledging
+  the missed lower limit. Reviewers reported only the scenario, skill and
+  supplied instructions, including the guide when linked. A parser review
+  credited identical leading-zero failures equally in both development
+  orders and identified a compile-only failure as inconclusive.
+- The first naming-only review explained validator ownership but missed the
+  open policy choice. The unguided review omitted where to record it. After
+  revising the team section, fresh reviews identified the gap, recommended
+  testing independent endpoints and suggested documenting the preference.
+  The unguided reviewer chose 2002 for a smoke test without a policy detour.
+  These are sample responses, not a guarantee of consistent agent behavior.
+
+- Final wording check with 15 renderers produced 30 success examples under
+  naming-only guidance and 15 under the linked representative-case rule.
+  This reviewer also read the checkout’s required testing guide and explicitly
+  excluded it from the fictional consumers’ policies. The isolated reviews
+  above better represent the resources needed outside this repository.
+
 ## Outcome
 
-Open. Start with the writing and review advice under “Check that the
-evidence can fail.”
+The shared skill now assesses regression evidence independently of development
+order and separates what an example protects from whether a team would add it.
+The design notes show how to supply inline and linked preferences.
