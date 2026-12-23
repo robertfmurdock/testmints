@@ -3,3 +3,4 @@
 # Plugin Portal is missing digger-gradle, digger-guide and Tagger's dependency-bom.
 com.zegreatrob.tools.digger:com.zegreatrob.tools.digger.gradle.plugin:5.11.1
 com.zegreatrob.tools.tagger:com.zegreatrob.tools.tagger.gradle.plugin:5.11.1
+com.zegreatrob.tools.work-cards:com.zegreatrob.tools.work-cards.gradle.plugin:5.11.1

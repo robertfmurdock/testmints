@@ -1,4 +1,5 @@
 import com.zegreatrob.tools.workcards.NextWorkCardTask
+import nl.littlerobots.vcu.plugin.versionSelector
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -162,7 +163,14 @@ val publicationFixture = tasks.register<Sync>("prepareActionPublication") {
     from(".") {
         include("gradle.properties", "gradle/vcu-exclusions.txt")
         listOf("convention-plugins", "libraries", "plugins").forEach {
-            include("$it/*.kts", "$it/gradle/**", "$it/src/main/**", "$it/*/*.kts", "$it/*/src/main/**", "$it/*/src/*Main/**")
+            include(
+                "$it/*.kts",
+                "$it/gradle/**",
+                "$it/src/main/**",
+                "$it/*/*.kts",
+                "$it/*/src/main/**",
+                "$it/*/src/*Main/**"
+            )
         }
     }
     into(layout.buildDirectory.dir("action-publication"))

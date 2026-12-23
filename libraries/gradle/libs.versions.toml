@@ -28,4 +28,4 @@ testBalloon-framework-core = { module = "de.infix.testBalloon:testBalloon-framew
 com-zegreatrob-tools-dashboard-test-summary = "com.zegreatrob.tools.dashboard-test-summary:5.18.4"
 com-zegreatrob-tools-fingerprint = "com.zegreatrob.tools.fingerprint:5.11.1"
 de-infix-testBalloon = "de.infix.testBalloon:1.2.1"
-nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
+nl-littlerobots-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.3"
