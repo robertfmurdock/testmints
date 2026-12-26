@@ -444,6 +444,14 @@ The JSON illustrates the required information, not a frozen version-1 wire schem
 
 The retrospective's “every event” aspiration becomes an extensible explicit event API and runner hooks. Arbitrary console output, HTTP calls, and third-party assertions are not automatically observable or reliably attributable. Prefer explicit context for attribution; Node-specific ambient context can be an optional bridge rather than a core dependency.
 
+### When would phase observers need a public API?
+
+Keep application counters in runner fixtures for now. In [JMIN-5](../agents.d/work_completed/JMIN-5-phase-observers.md), the [Playwright dashboard](../examples/activity/README.md) made two requests during verification on both boards. The quiet board rendered zero times and the active board twice. A failed counter read left the render count missing while preserving the request count. This answered which board kept updating. Timing alone cannot tell us whether the polls caused those renders.
+
+The fixture wraps phase callbacks, so sampling adds to phase durations and observation ends before scoped resources are released. Joining counts to saved attempts also depends on the adapter's internal run directory and retry ID conventions.
+
+Revisit a public API when a caller needs a stable way to join samples across adapter versions, observe configured mints without wrapping them, include scoped cleanup, or measure phase time separately from sampling. Start with an executable example of the unmet need. Each calls for a different guarantee.
+
 ### Local artifacts first
 
 Local NDJSON is the first delivery format. The initial implementation direction is a separate file per producer/worker instance, with parent-run metadata sufficient to associate the files. Worker restarts need distinct producer identities. Append incrementally so developers can tail progress and inspect the last completed phase after a crash. Keep attachments in adjacent artifact files, referenced by events rather than embedded as large base64 strings. Exact file layout, manifest shape, and merge commands belong to implementation; concurrent writers must never corrupt each other's records.

@@ -156,6 +156,9 @@ export default defineConfig({
 });
 ```
 
+Try the [Playwright dashboard example](examples/activity/README.md) to compare request starts
+and board renders alongside saved phase durations.
+
 ## Read saved runs from Node
 
 Use the same reader as `testmints inspect` in a standalone TypeScript script. Reading a directory
