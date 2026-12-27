@@ -131,6 +131,10 @@ A fresh context returned by `mergeContext` closes after each test. Cached
 `beforeAll` contexts keep their existing lifetime. Custom template wrappers
 can use `use` or `try/finally` to close resources they acquire.
 
+If signing in can fail, [return the client before signing in](docs/partial-setup.md)
+so TestMints can close it. If several tests share one connection,
+[close it from a suite hook](docs/cached-template-cleanup.md) after the last user finishes.
+
 ## I Still Don't Get It...
 
 For more on the thinking, read these two essays:
@@ -187,6 +191,21 @@ If you like the testmints lifecycle, you may also benefit from testmints lifecyc
 Why would you want that? Well, figuring out what's not working in a test is sometimes less obvious than we'd like. With log messages indicating where things went wrong, you can more clearly see when what you *thought* was a `exercise` problem actually is a `setup` problem.
 
 For more information, see the [readme](plugins/mint-logs-plugin/README.md).
+
+If a `MintReporter` callback throws, standard and async mints continue the test and
+cleanup. The test's own failures still reach the runner. This includes a change
+for reporters that make assertions. An assertion inside a callback now produces
+a diagnostic. To fail the test, record the observation and assert in `verify`.
+
+By default, TestMints prints the callback name and exception to standard output.
+Exception messages may contain application data. To collect diagnostics
+elsewhere, import `com.zegreatrob.testmints.report.isolatingFailures` and supply
+`reporter.isolatingFailures { callback, cause -> diagnostics += callback to cause }`
+as your reporter. Use a separate destination that can handle concurrent calls
+when sharing a reporter. If the handler throws, TestMints tries standard output.
+
+To see whether sharing a sign-in saved work, [measure each phase](docs/phase-costs.md)
+and count requests with a reporter scoped to one visit.
 
 ## Acknowledgements
 

@@ -3,6 +3,7 @@ package com.zegreatrob.testmints.async
 import com.zegreatrob.testmints.CompoundMintTestException
 import com.zegreatrob.testmints.captureException
 import com.zegreatrob.testmints.report.MintReporter
+import com.zegreatrob.testmints.report.isolatingFailures
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -12,10 +13,12 @@ class Setup<out C : Any, out SC : Any>(
     private val contextProvider: suspend (SC) -> C,
     private val scope: CoroutineScope,
     private val additionalActions: suspend C.() -> Unit,
-    private val reporter: MintReporter,
+    reporter: MintReporter,
     private val timeoutMs: Long,
     private val wrapper: suspend (TestFunc<SC>) -> Unit,
 ) {
+    private val reporter = reporter.isolatingFailures()
+
     infix fun <R> exercise(exerciseFunc: suspend C.() -> R) = Exercise(timeoutMs) { verifyFunc ->
         { teardownFunc ->
             scope.async { runTest(exerciseFunc, verifyFunc, teardownFunc) }.apply {

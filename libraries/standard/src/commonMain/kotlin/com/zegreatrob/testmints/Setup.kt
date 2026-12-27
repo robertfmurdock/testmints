@@ -1,13 +1,16 @@
 package com.zegreatrob.testmints
 
 import com.zegreatrob.testmints.report.MintReporter
+import com.zegreatrob.testmints.report.isolatingFailures
 
 class Setup<C : Any, SC : Any>(
     private val contextProvider: (SC) -> C,
-    private val reporter: MintReporter,
+    reporter: MintReporter,
     private val additionalSetupActions: C.() -> Unit,
     private val wrapper: (TestFunc<SC>) -> Unit,
 ) {
+    private val reporter = reporter.isolatingFailures()
+
     infix fun <R> exercise(codeUnderTest: C.() -> R) = Exercise<C, R> { verifyFunc ->
         { teardownFunc ->
             runTest(codeUnderTest, verifyFunc, teardownFunc)

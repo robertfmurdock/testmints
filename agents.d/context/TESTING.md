@@ -92,3 +92,21 @@ paths, including any intentional differences in [ownership](LIBRARY_DESIGN.md#li
 
 Include callers of changed helpers. Repeat the affected review after fixes
 and [verify the final change](GRADLE.md#verification).
+
+### When a fresh reader can help
+
+For a new or reworked suite, consider an independent read when the author
+already knows which relationship matters. Record your own two passes first.
+Give a colleague or a fresh agent the names in order, then the bodies, then
+the implementation. Withhold your findings and the proposed fix.
+
+- What rule do you predict from each name? After reading the examples,
+  which one taught you something different or left the result unexplained?
+- What small change could keep these examples green while hurting a caller?
+  Show the change and the affected caller if you can.
+
+Check the suggestion against the surrounding suite. Try the fault locally
+and restore it. In the [reporter trial](../work_completed/MINT-21-fresh-reader.md#outcome),
+the wider suite already caught a missing notification. A narrower catch
+survived both JVM suites. Changing what one reporter threw made the
+lost teardown visible without another test.
