@@ -54,9 +54,9 @@ let reporters announce completion while that work is still running.
 
 Keep the job and reporter in the same run. Separate checks that the job
 eventually settled and the reporter eventually fired would pass in either
-order. Record what the reporter saw inside the callback. The current test’s
-`exerciseFinishedBeforeJobSettled` starts false, so a missing callback would
-also pass. Choose the observation according to the promise.
+order. Record what the reporter saw inside the callback. A flag that starts
+false and stays false when the callback runs on time would also pass if the
+callback never ran. Choose the observation according to the promise.
 
 | Promise | Evidence | Mistake it catches |
 | --- | --- | --- |

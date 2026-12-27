@@ -14,12 +14,19 @@ fun stringDiff(l: String, r: String): String {
 }
 
 private fun differentSectionDescription(l: String, r: String, firstDiffIndex: Int): List<String> {
-    val reverseDiff = diff(l.reversed(), r.reversed())
-    val reverseDiffIndex = reverseDiff.firstDiffIndex()
+    val shorterLength = min(l.length, r.length)
+    val longerLength = max(l.length, r.length)
+    val suffixLength = diff(l.reversed(), r.reversed()).firstDiffIndex()
+    val sharedEnd = longerLength - suffixLength
 
-    val largestSize = max(l.length, r.length)
-
-    val endDiffIndex = largestSize - reverseDiffIndex
+    // Preserve the shared cutoff for existing unequal-length excerpts. If either
+    // excerpt would be empty, don't count the matched prefix again as a suffix.
+    val endDiffIndex = if (firstDiffIndex == shorterLength || sharedEnd <= firstDiffIndex) {
+        val remainingLength = shorterLength - firstDiffIndex
+        longerLength - min(suffixLength, remainingLength)
+    } else {
+        sharedEnd
+    }
 
     val eDiffRange = l.diffRange(firstDiffIndex, min(endDiffIndex, l.length))
     val aDiffRange = r.diffRange(firstDiffIndex, min(endDiffIndex, r.length))

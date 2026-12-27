@@ -2,8 +2,19 @@ package com.zegreatrob.minassert
 
 import com.zegreatrob.testmints.setup
 import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 
 class AssertionsTest {
+
+    @Test
+    fun anExtraRepeatedCharacterFailsEqualityWithTheDifference() = setup() exercise {
+        runCatching { "aaa".assertIsEqualTo("aa") }
+    } verify { result ->
+        val failure = assertIs<AssertionError>(result.exceptionOrNull())
+        assertContains(assertNotNull(failure.message).lines(), "A: a")
+    }
 
     @Test
     fun assertContainsWithAMissingValueReportsTheListAndValue() = setup(object {

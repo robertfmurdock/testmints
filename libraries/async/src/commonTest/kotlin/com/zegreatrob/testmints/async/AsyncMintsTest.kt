@@ -4,11 +4,13 @@ import com.zegreatrob.testmints.CompoundMintTestException
 import com.zegreatrob.testmints.captureException
 import com.zegreatrob.testmints.report.MintReporter
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
@@ -821,77 +823,48 @@ class AsyncMintsTest {
         }
 
         @Test
-        fun exerciseFinishWaitsForTrackedExerciseJobs() = asyncSetup(object {
-            val jobStarted = CompletableDeferred<Unit>()
-            val releaseJob = CompletableDeferred<Unit>()
-            val jobSettled = CompletableDeferred<Unit>()
-            var exerciseFinishedBeforeJobSettled = false
-
-            val reporterDispatcher = object : AsyncMintDispatcher {
-                override val reporter = object : MintReporter {
-                    override fun exerciseFinish() {
-                        exerciseFinishedBeforeJobSettled = !jobSettled.isCompleted
-                    }
+        fun exerciseFinishWaitsForTrackedExerciseJobs() = asyncSetup(object : AsyncMintDispatcher {
+            lateinit var job: Job
+            val jobCompletedAtExerciseFinish = mutableListOf<Boolean>()
+            override val reporter = object : MintReporter {
+                override fun exerciseFinish() {
+                    jobCompletedAtExerciseFinish += job.isCompleted
                 }
             }
-            val releaseScope = CoroutineScope(Dispatchers.Default)
-            val release = releaseScope.async {
-                jobStarted.await()
-                releaseJob.complete(Unit)
-            }
-            val context = object : ScopeMint() {}
-
-            fun test() = reporterDispatcher.asyncSetup(context) exercise {
-                exerciseScope.async {
-                    jobStarted.complete(Unit)
-                    releaseJob.await()
-                    jobSettled.complete(Unit)
-                }
-            } verify { }
         }) exercise {
-            waitForTest { test() }
+            waitForTest {
+                asyncSetup(object : ScopeMint() {}) exercise {
+                    job = exerciseScope.launch(start = CoroutineStart.LAZY) {}
+                } verify {}
+            }
         } verify {
-            assertEquals(true, jobSettled.isCompleted)
-            assertEquals(false, exerciseFinishedBeforeJobSettled)
+            assertEquals(listOf(true), jobCompletedAtExerciseFinish)
+            assertEquals(false, job.isCancelled)
         }
 
         @Test
-        fun trackedExerciseJobsSettleBeforeTeardownAfterExerciseFailure() = asyncSetup(object {
+        fun trackedExerciseJobsSettleBeforeTeardownAfterExerciseFailure() = asyncSetup(object : AsyncMintDispatcher {
             val exerciseFailure = Exception("exercise failed")
-            val jobStarted = CompletableDeferred<Unit>()
-            val releaseJob = CompletableDeferred<Unit>()
-            val jobSettled = CompletableDeferred<Unit>()
-            var teardownStartedBeforeJobSettled = false
-
-            val reporterDispatcher = object : AsyncMintDispatcher {
-                override val reporter = object : MintReporter {
-                    override fun teardownStart() {
-                        teardownStartedBeforeJobSettled = !jobSettled.isCompleted
-                    }
+            lateinit var job: Job
+            val jobCompletedAtTeardownStart = mutableListOf<Boolean>()
+            override val reporter = object : MintReporter {
+                override fun teardownStart() {
+                    jobCompletedAtTeardownStart += job.isCompleted
                 }
             }
-            val releaseScope = CoroutineScope(Dispatchers.Default)
-            val release = releaseScope.async {
-                jobStarted.await()
-                releaseJob.complete(Unit)
-            }
-            val context = object : ScopeMint() {}
-
-            fun test() = reporterDispatcher.asyncSetup(context) exercise {
-                @Suppress("DeferredResultUnused")
-                exerciseScope.async {
-                    jobStarted.complete(Unit)
-                    releaseJob.await()
-                    jobSettled.complete(Unit)
-                }
-                throw exerciseFailure
-            } verifyAnd { } teardown { }
         }) exercise {
-            captureException { waitForTest { test() } }
+            captureException {
+                waitForTest {
+                    asyncSetup(object : ScopeMint() {}) exercise {
+                        job = exerciseScope.launch(start = CoroutineStart.LAZY) {}
+                        throw exerciseFailure
+                    } verifyAnd {} teardown {}
+                }
+            }
         } verify { failure ->
             assertEquals(exerciseFailure.message, failure?.message)
-            assertEquals(true, jobSettled.isCompleted)
-            assertEquals(false, teardownStartedBeforeJobSettled)
+            assertEquals(listOf(true), jobCompletedAtTeardownStart)
+            assertEquals(false, job.isCancelled)
         }
 
         @Test

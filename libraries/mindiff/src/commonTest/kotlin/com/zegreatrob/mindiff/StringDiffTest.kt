@@ -125,6 +125,20 @@ class StringDiffTest {
     class ObservedProblemCases {
 
         @Test
+        fun whenTheActualStringRepeatsTheExpectedTextShowsTheExtraCopy() = setup() exercise {
+            stringDiff("ab", "abab")
+        } verify { result ->
+            assertEquals(listOf("Difference at index 2.", "E: ", "A: ab"), result.lines())
+        }
+
+        @Test
+        fun whenAnExtraLetterPrecedesASharedEndingShowsTheFirstMismatch() = setup() exercise {
+            stringDiff("aaab", "aaaab")
+        } verify { result ->
+            assertEquals(listOf("Difference at index 3.", "E: b", "A: a"), result.lines())
+        }
+
+        @Test
         fun whenTheActualStringIsMuchLongerReportsTheDifferenceIndexAndText() = setup(object {
             val l = "{noLink= }"
             val r = "{noLink= , canCancel= , canMarkLate= }"

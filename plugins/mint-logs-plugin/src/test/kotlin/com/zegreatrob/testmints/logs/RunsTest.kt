@@ -8,9 +8,16 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 
 class RunsTest {
-    private val open = MintResult("Boards", "open", "passed", listOf(800_000_000, 20_000_000, 0, 5_000_000))
+    private fun board(name: String, setup: Duration, exercise: Duration) = MintResult(
+        "Boards", name, "passed", listOf(setup.inWholeNanoseconds, exercise.inWholeNanoseconds, 0, 5_000_000),
+    )
+
+    private val open = board("open", setup = 800.milliseconds, exercise = 20.milliseconds)
     private val save = open.copy(name = "save")
     private fun runOf(vararg tests: MintResult) = MintRun(":test", tests.toList())
 
@@ -31,21 +38,47 @@ class RunsTest {
     }
 
     @Test
-    fun movingWorkFromSetupToExerciseShowsNoSavingInTheSum() = setup(object {
-        val before = runOf(save, open)
+    fun largestSetupSavingComesFirstEvenWhenExerciseConsumesItAll() = setup(object {
+        val before = runOf(
+            board("edit", setup = 800.milliseconds, exercise = 20.milliseconds),
+            board("open", setup = 800.milliseconds, exercise = 20.milliseconds),
+        )
         val after = runOf(
+            board("edit", setup = 600.milliseconds, exercise = 20.milliseconds),
+            board("open", setup = 100.milliseconds, exercise = 720.milliseconds),
+        )
+    }) exercise {
+        compareRuns(before, after)
+    } verify { report ->
+        val rows = report.lines().filter { "Boards /" in it }
+        assertEquals(2, rows.size)
+        assertContains(rows.first(), "Boards / open")
+        assertContains(rows.first(), "setup -700 ms")
+        assertContains(rows.first(), "exercise +700 ms")
+        assertContains(rows.first(), "sum 0 ms")
+        assertContains(rows.last(), "Boards / edit")
+        assertContains(rows.last(), "setup -200 ms")
+        assertContains(rows.last(), "sum -200 ms")
+    }
+
+    @Test
+    fun reorderedRunsKeepTheNanosecondChangeWithTheRightSuite() = setup(object {
+        val before = runOf(
+            board("open", setup = 400.milliseconds, exercise = 20.milliseconds),
+            save,
+        )
+        val after = runOf(
+            save,
             open.copy(suite = "Profiles", outcome = "failed"),
-            open.copy(timings = listOf(100_000_000, 720_000_000, 0, 5_000_000)),
-            save.copy(timings = listOf(800_000_001, 20_000_000, 0, 5_000_000)),
+            board("open", setup = 400.milliseconds + 1.nanoseconds, exercise = 20.milliseconds),
         )
     }) exercise {
         compareRuns(before, after)
     } verify { report ->
         assertContains(report, "Profiles / open — added (failed)")
-        val changes = report.lines().filter { " | setup " in it }
-        assertEquals(2, changes.size)
-        assertContains(changes.first(), "Boards / open | setup -700 ms | exercise +700 ms | verify 0 ms | cleanup 0 ms | sum 0 ms")
-        assertContains(changes.last(), "Boards / save | setup +0.000001 ms")
+        val original = report.lines().single { "Boards / open" in it }
+        assertContains(original, "setup +0.000001 ms")
+        assertContains(report.lines().single { "Boards / save" in it }, "setup 0 ms")
     }
 
     @Test
