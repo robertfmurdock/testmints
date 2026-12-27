@@ -111,8 +111,30 @@ under its existing name. Publish to npm only when the package changes.
   real packed archives, retry returned publish=false for matching 12.8.5,
   rejected a README conflict and failed closed on HTTP 503.
 
+- Final `./gradlew check -q --console=plain --no-daemon` passed. Repeated
+  `:javascript:verifyRelease collectResults -Pversion=12.8.5` and checked
+  the collected JS report (173 passed) without a second Vitest invocation.
+  Parsed both workflows and syntax-checked their shell steps. Ran the npm
+  update step in a clean clone. No upgrades or lockfile changes were needed.
+  The path guard flagged an unexpected TypeScript file. With deliberately
+  invalid syntax in that disposable clone, root check exited 1 and named
+  `:javascript:npmCheck` as the sole failing task.
+- In a fresh clone of 02dd7c40 on simulated tracking master, Tagger chose
+  12.8.5 and forced 12.8.5-SNAPSHOT. Compared `aggregateFingerprints` at
+  12.8.4 before and after isolated changes. Unchanged and version plus
+  devDependencies edits matched. A Kotlin exception message changed only
+  the aggregate. A README edit, its executable bit alone and mixed changes
+  changed both digests. Compared each packed fixture to the stable candidate
+  using a simulated registry. Only the latter three requested npm delivery.
+  Restored the clone to clean status.
+- In that disposable clone only, tagged the tested SHA as 12.8.5 and ran
+  the workflow tag check and delivery shell with stub npm transport.
+  Simulated a lost response after storing the tarball. Retrying verified
+  the existing version, with one upload total and byte-identical contents.
+  This does not test hosted artifact transfer, OIDC or provenance.
+
 ## Outcome
 
-Local integration under verification. Follow the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
-after CI review. No remote changes, tag or upload. Keep this card active
+Local integration verified on `mint-28-integration`. Follow the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
+after CI review. No push, public tag or registry upload. Keep this card active
 through the first verified release and sibling retirement.
