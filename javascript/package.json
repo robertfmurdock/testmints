@@ -1,0 +1,80 @@
+{
+	"name": "@continuous-excellence/testmints-js",
+	"version": "0.0.0-dev",
+	"description": "Readable tests with explicit setup, exercise, verify, and teardown phases.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/robertfmurdock/testmints-js.git"
+	},
+	"bugs": {
+		"url": "https://github.com/robertfmurdock/testmints-js/issues"
+	},
+	"homepage": "https://github.com/robertfmurdock/testmints-js#readme",
+	"type": "module",
+	"bin": {
+		"testmints": "./dist/cli.js"
+	},
+	"packageManager": "npm@11.19.1",
+	"engines": {
+		"node": ">=22",
+		"npm": ">=11"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./node": {
+			"types": "./dist/node.d.ts",
+			"import": "./dist/node.js"
+		},
+		"./vitest": {
+			"types": "./dist/vitest.d.ts",
+			"import": "./dist/vitest.js"
+		},
+		"./playwright": {
+			"types": "./dist/playwright.d.ts",
+			"import": "./dist/playwright.js"
+		},
+		"./playwright/reporter": {
+			"types": "./dist/playwright-reporter.d.ts",
+			"import": "./dist/playwright-reporter.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"peerDependencies": {
+		"@playwright/test": "^1.64.1",
+		"vitest": "^5.0.0"
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json",
+		"typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/types/tsconfig.json --noEmit",
+		"test": "vitest run",
+		"test:playwright": "playwright test -c test/playwright.config.ts",
+		"test:watch": "vitest",
+		"lint": "biome check .",
+		"format": "biome check --write .",
+		"check": "npm run lint && npm run typecheck && npm run test",
+		"release:version": "bash scripts/release-version.sh",
+		"release:pack": "npm run build && node scripts/pack-release.mjs",
+		"release:verify": "node scripts/verify-release-package.mjs",
+		"release:tag": "bash scripts/tag-release.sh",
+		"cards": "work-cards"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.12",
+		"@continuous-excellence/tagger": "5.27.0",
+		"@continuous-excellence/work-cards": "5.28.0",
+		"@playwright/test": "^1.66.1",
+		"@types/node": "^26.6.12",
+		"tar-stream": "^3.3.0",
+		"typescript": "^7.1.2",
+		"vitest": "^5.1.2"
+	}
+}
