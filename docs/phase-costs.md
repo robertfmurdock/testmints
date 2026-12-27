@@ -1,5 +1,10 @@
 # Did sharing sign-in save work?
 
+For per-test phase totals, [run the plugin](../plugins/mint-logs-plugin/README.md#record-phase-timings)
+on existing tests. Use the local reporter below when you need to count
+requests or distinguish multiple visits inside one test. It takes the
+place of the plugin reporter for those mints.
+
 Two visits can spend time waiting for the same sign-in. Time the sign-in
 inside `beforeAll` and give each visit its own reporter. The first number
 tells you how much work the suite did to sign in. The others tell you how

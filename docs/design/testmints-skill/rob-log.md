@@ -31,3 +31,28 @@ While reviewing the [MINT-14 revision](../../../agents.d/work_completed/MINT-14-
 > rememer we have to keep the skill at 9/10 or better quality
 
 The [shared skill](../../../skills/testmints/SKILL.md) now opens with the purpose of an executable example. How to calibrate the rating remains open.
+
+## 2026-12-26 — Showing the real test in documentation
+
+After the [cleanup investigation](../../../agents.d/work_completed/MINT-17-partial-setup.md#outcome),
+we discussed how a manually checked example could drift from the tested API.
+
+> yeah i dont love documentation examples - in my heart id rather have the documentation embed a reference to the real test seamlessly
+
+I read this as a preference for the test to own the example. A reader
+should see the relevant code in the flow of the explanation and be able
+to open the whole test. How to render that reference and keep it current
+in repository Markdown remains open.
+
+## 2026-12-26 — How much of a test to show
+
+We discussed rendering a test inline where a guide explains the behavior.
+
+> yeah obvs we have to deal with the limits if markdown and peoples patience lol
+
+A useful first trial would be to read the result in GitHub's Markdown
+view. Can someone see what matters without scrolling past unrelated setup?
+Show the whole test when it reads well there. Otherwise try an excerpt
+that keeps the decisive input, action and outcome together, with a link
+to the full test. If that is hard to do, look at what makes the test hard
+to explain before adding more tooling. How to select an excerpt stays open.

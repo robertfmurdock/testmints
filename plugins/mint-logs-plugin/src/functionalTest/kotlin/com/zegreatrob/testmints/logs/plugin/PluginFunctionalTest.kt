@@ -1,11 +1,16 @@
 package com.zegreatrob.testmints.logs.plugin
 
+import com.zegreatrob.testmints.setup
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class PluginFunctionalTest {
 
@@ -258,6 +263,87 @@ class PluginFunctionalTest {
         assertTrue(
             result.output.trim().contains(jvmExpectedOutput)
         ) { "${result.output}\n did not contain \n$jvmExpectedOutput" }
+    }
+
+    @Test
+    fun timingExistingTestsPreservesTheFailedVerdictAndShowsWhichPhaseWasSkipped() = setup {
+        createSettingsFile()
+        val sources = projectDir.resolve("src/commonTest/kotlin").apply { mkdirs() }
+        sources.resolve("Test.kt").writeBytes(PluginFunctionalTest::class.java.getResourceAsStream("/Test.kt")!!.readAllBytes())
+        sources.resolve("DirectoryTest.kt").writeText(
+            """
+            import com.zegreatrob.testmints.async.asyncSetup
+            import kotlin.test.Test
+
+            class DirectoryTest {
+                @Test
+                fun replayLog() = println("TESTMINTS_PHASES_V1 1 2 3 4")
+
+                @Test
+                fun lookup() = asyncSetup() exercise {
+                    print("connecting")
+                    error("directory offline")
+                } verify {}
+            }
+            """.trimIndent()
+        )
+        configureJvmAndNode()
+    } exercise {
+        GradleRunner.create().withProjectDir(projectDir)
+            .withArguments(buildArgs("jvmTest", "--tests", "Test.example"))
+            .build()
+        val recordings = projectDir.resolve("build/testmints")
+        val unflaggedCount = recordings.listFiles().orEmpty().size
+        val build = GradleRunner.create().withProjectDir(projectDir)
+            .withArguments(buildArgs("jvmTest", "jsNodeTest", "--continue", "-PmintTimings"))
+            .buildAndFail()
+        val suites = listOf("jvmTest", "jsNodeTest").map { target ->
+            val run = recordings.listFiles()!!.single { it.name.startsWith("$target-") }
+            val report = GradleRunner.create().withProjectDir(projectDir)
+                .withArguments(buildArgs("mintInspect", "--run=$run", "mintCompare", "--before=$run", "--after=$run"))
+                .build().output
+            RecordedSuite(build.task(":$target")?.outcome, report, run.readText())
+        }
+        unflaggedCount to suites
+    } verify { (unflaggedCount, suites) ->
+        assertEquals(0, unflaggedCount)
+        for ((outcome, report, recording) in suites) {
+            assertEquals(TaskOutcome.FAILED, outcome)
+            val inspected = report.lines().filter { " | setup " in it && " — " in it }
+            val lookup = inspected.single { " / lookup" in it }
+            assertContains(lookup, "failed | setup ")
+            assertContains(lookup, "verify unknown | cleanup ")
+            val example = inspected.single { " / example" in it }
+            assertContains(example, "passed | setup ")
+            assertFalse("unknown" in example)
+            assertContains(report, "1 compared by setup change")
+            val replay = report.lines().single { " / replayLog" in it && " | " in it }
+            assertContains(replay, "passed | missing timings")
+            assertFalse("directory offline" in recording)
+        }
+    }
+
+    private data class RecordedSuite(val outcome: TaskOutcome?, val report: String, val recording: String)
+
+    private fun configureJvmAndNode() {
+        buildFile.writeText(
+            """
+            plugins {
+                kotlin("multiplatform") version "$kotlinVersion"
+                id("com.zegreatrob.testmints.logs.mint-logs")
+            }
+            repositories { mavenCentral() }
+            kotlin {
+                jvm()
+                js { nodejs() }
+                sourceSets.commonTest.dependencies {
+                    implementation(kotlin("test"))
+                    implementation("com.zegreatrob.testmints:async")
+                }
+            }
+            tasks.named<Test>("jvmTest") { useJUnitPlatform() }
+            """.trimIndent()
+        )
     }
 
     private fun assertOutputBlocksInOrder(output: String, expected: String) {

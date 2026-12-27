@@ -3,7 +3,9 @@ package com.zegreatrob.testmints.async
 import com.zegreatrob.testmints.CompoundMintTestException
 import com.zegreatrob.testmints.captureException
 import com.zegreatrob.testmints.report.MintReporter
+import com.zegreatrob.testmints.report.MintTimer
 import com.zegreatrob.testmints.report.isolatingFailures
+import com.zegreatrob.testmints.report.startTiming
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -21,7 +23,8 @@ class Setup<out C : Any, out SC : Any>(
 
     infix fun <R> exercise(exerciseFunc: suspend C.() -> R) = Exercise(timeoutMs) { verifyFunc ->
         { teardownFunc ->
-            scope.async { runTest(exerciseFunc, verifyFunc, teardownFunc) }.apply {
+            val timer = reporter.startTiming()
+            scope.async { runTest(exerciseFunc, verifyFunc, teardownFunc, timer) }.apply {
                 invokeOnCompletion { cause -> scope.cancel(cause?.wrapCause()) }
             }
         }
@@ -31,15 +34,19 @@ class Setup<out C : Any, out SC : Any>(
         exerciseFunc: suspend C.() -> R,
         verifyFunc: suspend C.(R) -> Unit,
         teardownFunc: suspend C.(R?) -> Unit,
+        timer: MintTimer?,
     ) {
         var exerciseProblem: Throwable? = null
         var verifyFailure: Throwable? = null
         var teardownException: Throwable? = null
         var closeException: Throwable? = null
         val wrapperException = checkedInvoke(wrapper) { sharedContext ->
-            val context = contextProvider(sharedContext)
+            timer?.bodyStart()
+            var context: C? = null
             try {
+                context = contextProvider(sharedContext)
                 performSetup(context)
+                timer?.exerciseStart()
                 val result = try {
                     performExercise(context, exerciseFunc)
                         .let { Result.success(it) }
@@ -47,15 +54,21 @@ class Setup<out C : Any, out SC : Any>(
                     exerciseProblem = uhOh
                     Result.failure(uhOh)
                 }
-                verifyFailure = if (result.isSuccess) performVerify(context, result.getOrThrow(), verifyFunc) else null
+                if (result.isSuccess) {
+                    timer?.verifyStart()
+                    verifyFailure = performVerify(context, result.getOrThrow(), verifyFunc)
+                }
 
+                timer?.cleanupStart()
                 teardownException = performTeardown(context, result, teardownFunc)
             } finally {
+                timer?.cleanupStart()
                 if (context !== sharedContext && context is AutoCloseable) {
                     closeException = captureException { context.close() }
                 }
             }
         }
+        timer?.finish()
         reporter.teardownFinish()
         handleTeardownExceptions(exerciseProblem, verifyFailure, teardownException, wrapperException, closeException)
     }

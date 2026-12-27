@@ -11,4 +11,8 @@ fun mochaHooks() = json(
         MochaLoggingReporter.beforeEach(js("this"))
         done()
     },
+    "afterEach" to { done: () -> Unit ->
+        MochaLoggingReporter.afterEach()
+        done()
+    },
 )

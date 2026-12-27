@@ -14,7 +14,7 @@ fun MintReporter.isolatingFailures(onFailure: ((callback: String, cause: Throwab
     else -> IsolatedReporter(this, onFailure)
 }
 
-private class IsolatedReporter(
+internal class IsolatedReporter(
     val reporter: MintReporter,
     private val onFailure: ((String, Throwable) -> Unit)?,
 ) : MintReporter {
@@ -25,7 +25,7 @@ private class IsolatedReporter(
     override fun teardownStart() = report("teardownStart") { reporter.teardownStart() }
     override fun teardownFinish() = report("teardownFinish") { reporter.teardownFinish() }
 
-    private inline fun report(callback: String, notify: () -> Unit) {
+    internal inline fun report(callback: String, notify: () -> Unit) {
         try {
             notify()
         } catch (failure: Throwable) {

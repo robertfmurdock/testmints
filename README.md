@@ -204,8 +204,10 @@ elsewhere, import `com.zegreatrob.testmints.report.isolatingFailures` and supply
 as your reporter. Use a separate destination that can handle concurrent calls
 when sharing a reporter. If the handler throws, TestMints tries standard output.
 
-To see whether sharing a sign-in saved work, [measure each phase](docs/phase-costs.md)
-and count requests with a reporter scoped to one visit.
+With Mint Logs applied, add `-PmintTimings` to a JVM or JS Node test run to
+[inspect and compare phase costs](plugins/mint-logs-plugin/README.md#record-phase-timings)
+without editing tests. To count requests or measure a shared sign-in once,
+[observe those operations directly](docs/phase-costs.md).
 
 ## Acknowledgements
 

@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTestFramework
 import org.jetbrains.kotlin.gradle.targets.js.testing.karma.KotlinKarma
 import org.jetbrains.kotlin.gradle.utils.toSetOrEmpty
+import java.util.UUID
 
 plugins {
     base
@@ -139,5 +140,31 @@ fun applyMochaSettings(compilation: KotlinJsCompilation, target: Provider<String
         val requires = previousRequires + JsonPrimitive("./kotlin/testmints-mint-logs.$suffix")
         mochaSettings.add("require", JsonArray().apply { requires.forEach(::add) })
         customField("mocha", gson.toJson(mochaSettings).let { gson.fromJson(it, Map::class.java) })
+    }
+}
+
+tasks.register<InspectMintRun>("mintInspect") {
+    group = "verification"
+    description = "Inspect test results and phase costs in a saved TestMints run."
+}
+tasks.register<CompareMintRuns>("mintCompare") {
+    group = "verification"
+    description = "Compare phase costs for matching tests in two saved TestMints runs."
+}
+
+if (providers.gradleProperty("mintTimings").orNull in setOf("", "true")) {
+    // Keep unrelated test output, including replays of an earlier log, out of this recording.
+    val marker = "TESTMINTS_PHASES_V1_${UUID.randomUUID()}"
+    tasks.withType<Test>().configureEach {
+        if (name == "test" || name == "jvmTest") {
+            systemProperty("testmints.timingMarker", marker)
+            recordTimings(marker)
+        }
+    }
+    tasks.withType<KotlinJsTest>().configureEach {
+        if (name == "jsNodeTest") {
+            environment("TESTMINTS_TIMING_MARKER", marker)
+            recordTimings(marker)
+        }
     }
 }

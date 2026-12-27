@@ -2,6 +2,7 @@ package com.zegreatrob.testmints
 
 import com.zegreatrob.testmints.report.MintReporter
 import com.zegreatrob.testmints.report.isolatingFailures
+import com.zegreatrob.testmints.report.startTiming
 
 class Setup<C : Any, SC : Any>(
     private val contextProvider: (SC) -> C,
@@ -22,6 +23,7 @@ class Setup<C : Any, SC : Any>(
         verifyFunc: VerifyFunc<C, R>,
         teardownFunc: TeardownFunc<C, R>,
     ) {
+        val timer = reporter.startTiming()
         var verifyFailure: Throwable? = null
         var teardownException: Throwable? = null
         var closeException: Throwable? = null
@@ -30,19 +32,26 @@ class Setup<C : Any, SC : Any>(
             val reportedVerifyFunc = verifyFunc.makeReporting(reporter)
             val reportedTeardownFunc = teardownFunc.makeReporting(reporter)
 
-            val context = contextProvider(sharedContext)
+            timer?.bodyStart()
+            var context: C? = null
             try {
+                context = contextProvider(sharedContext)
                 additionalSetupActions(context)
+                timer?.exerciseStart()
                 val result = reportedExerciseFunc(context)
+                timer?.verifyStart()
                 verifyFailure = reportedVerifyFunc(context, result)
+                timer?.cleanupStart()
                 teardownException = reportedTeardownFunc(context, result)
             } finally {
+                timer?.cleanupStart()
                 if (context !== sharedContext && context is AutoCloseable) {
                     closeException = captureException { context.close() }
                 }
             }
         }
 
+        timer?.finish()
         reporter.teardownFinish()
 
         reportExceptions(verifyFailure, teardownException, wrapperException, closeException)

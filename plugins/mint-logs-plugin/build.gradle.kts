@@ -17,7 +17,7 @@ gradlePlugin {
     plugins {
         named("com.zegreatrob.testmints.logs.mint-logs") {
             displayName = "Testmints Mint-Logs Plugin"
-            description = "This plugin will enabling stage logging for testmints tests."
+            description = "Log TestMints phases and compare timings across test runs."
             tags.addAll("testing", "logging", "testmints", "kotlin")
         }
     }
@@ -28,7 +28,10 @@ dependencies {
     implementation(kotlin("gradle-plugin", embeddedKotlinVersion))
     implementation(kotlin("test", embeddedKotlinVersion))
 
-    "functionalTestImplementation"(platform(libs.junit.bom))
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.testmints.standard)
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 val fixtureBuildInputs = listOf(".", "../libraries", "../convention-plugins").map { buildPath ->

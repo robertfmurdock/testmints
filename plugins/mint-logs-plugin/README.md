@@ -1,35 +1,92 @@
 # Mint Logs Plugin
 
-Hey! If you're here, you're probably trying to maximize the value of your tests.
+Apply `com.zegreatrob.testmints.logs.mint-logs` to the Gradle project that
+owns your tests. It logs phase changes through JUnit Jupiter on JVM and
+Mocha on JS. To see where time goes across a suite, [record phase timings](#record-phase-timings).
 
-That's good. We like people like you.
+## Follow a test through its phases
 
-For you, we've built the `mint-logs-plugin`.
+In [the plugin's example test](src/functionalTest/resources/Test.kt), the
+exercise prints a message and returns `Unit`. Here is the handoff to
+verification from the [Node output checked by the functional tests](src/functionalTest/kotlin/com/zegreatrob/testmints/logs/plugin/PluginFunctionalTest.kt).
 
-When applying this plugin to your Gradle project, it will automatically add hooks to the test runner that will log out information as the testmint stage changes.
-
-Expected output will look something like:
-
-
-```
-INFO: [testmints] setup-start {step=setup, state=start, name=com.zegreatrob.testmints.logs.LoggingExampleTest.manualLoggingTester}
-setup work happens here
-[info] INFO: [testmints] setup-finish {step=setup, state=finish}
+```text
 [info] INFO: [testmints] exercise-start {step=exercise, state=start}
-exercise work happens here
+exercise
 [info] INFO: [testmints] exercise-finish {step=exercise, state=finish}
 [info] INFO: [testmints] verify-start {step=verify, state=start, payload=kotlin.Unit}
-verify work happens here
-[info] INFO: [testmints] verify-finish {step=verify, state=finish}
+verify
 ```
 
-The plugin is built on the [kotlin-logging](https://github.com/oshai/kotlin-logging) library, and as such is configurable by SLF4J, so you can format it however you like.
+The plugin uses [kotlin-logging](https://github.com/oshai/kotlin-logging).
+On JVM, configure an SLF4J provider to see the log messages.
 
-At this time, only JUnit and Mocha are supported (on JVM and JS, respectively). More to come if there's interest or contributions!
+## Record phase timings
 
+Use the plugin and TestMints libraries from the same build containing this
+feature. The timing option is new in this checkout.
+For JVM tests, use JUnit Jupiter and enable `useJUnitPlatform()`. For Kotlin/JS,
+use the Node target with Mocha.
+
+Run existing tests with one extra flag. Use `test` for Kotlin/JVM, or
+`jvmTest` and `jsNodeTest` for Kotlin Multiplatform.
+
+```sh
+./gradlew jvmTest -PmintTimings
 ```
-    plugins {
-        kotlin("multiplatform") version "2.0.0"
-        id("com.zegreatrob.testmints.logs.mint-logs") version "10.2.2"
-    }
+
+The task executes again even if the previous results are up to date. Look
+for `TestMints saved` and the path under the project's `build/testmints/`.
+Keep the first file somewhere safe before running `clean`. Run the same
+task after the change. Substitute the printed paths below.
+
+```sh
+./gradlew -q mintInspect --run=build/testmints/jvmTest-123.jsonl
+./gradlew -q mintCompare --before=build/testmints/jvmTest-123.jsonl --after=build/testmints/jvmTest-456.jsonl
 ```
+
+Inspection shows what Gradle reported for each test, including failures
+and tests with no timings. Comparison lists workload changes and exclusions
+first. Among comparable tests the largest setup savings come first. A
+negative change means the phase got shorter. Read across the row to see
+where that time went. The [comparison tests](src/test/kotlin/com/zegreatrob/testmints/logs/RunsTest.kt)
+show a 700 ms setup saving entirely spent in exercise.
+
+### What the numbers mean
+
+- Setup starts in the JUnit before-test-execution hook or Mocha's root
+  before-each hook. It includes eager context construction, async dispatch,
+  template preparation and waiting. JUnit's own `@BeforeEach` runs earlier.
+- Exercise includes the tracked jobs TestMints waits for. Cleanup includes
+  explicit teardown when applicable, automatic close and template unwinding.
+  See [standard](../../libraries/standard/src/commonTest/kotlin/com/zegreatrob/testmints/MintTimingsTest.kt)
+  and [async](../../libraries/async/src/commonTest/kotlin/com/zegreatrob/testmints/async/MintTimingsTest.kt)
+  for the actual boundary tests. A missing boundary is unknown, never zero.
+- Compare the same task in the same project with the same filters. Matching
+  uses task path, class and Gradle display name. Renaming a test changes
+  its identity. Only unique passing results with all four phases in both
+  complete recordings get deltas. Repeated identities, including visible
+  retries, are ambiguous. Disable retries if the runner hides attempts.
+- The sum is time in one test's phases. Overlapping tests can wait on the
+  same work. Time the Gradle invocation separately for elapsed build time.
+  Repeat measurements before drawing conclusions about performance.
+
+### Limits and data
+
+Use one top-level mint per runner test with the default reporter. Plain tests,
+custom reporters and work launched outside the runner thread can lack
+timings. Multiple samples for one result are excluded. For individual
+operations and shared resource counts, use [local observations](../../docs/phase-costs.md).
+Browser and Native runners do not support this recording mode.
+
+Timing mode replaces the usual payload logs on supported tasks. It sends
+phase durations via test stdout and saves test identifiers, outcomes,
+durations and recording diagnostics locally. Names can contain application
+data. Gradle reports can retain the timing lines and anything your tests
+print. Without the flag the plugin keeps its usual phase logging, which
+can include exercise results.
+
+A failed test can still produce a recording. Inspection describes that run
+without rerunning tests. A failed write warns without changing the verdict.
+If Gradle stops before the suite ends, there may be no new file. A truncated
+recording can show partial results but cannot establish which tests disappeared.
