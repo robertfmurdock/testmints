@@ -28,3 +28,5 @@ Two writes share a scoped client. One rejects while the other waits at a control
 2. Stop with executable examples and a direction-log decision if ordinary functions suffice. Prototype a launcher only for a concrete unmet need.
 
 ## Execution log
+
+- 2026-12-27 — Transferred to [MINT-30](../../../agents.d/work/MINT-30-owned-tasks.md). The investigation remains open there.

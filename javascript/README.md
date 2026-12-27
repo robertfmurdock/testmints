@@ -191,7 +191,7 @@ An unreadable or unsupported manifest rejects the call. Damaged event streams le
 records available with diagnostics. An interrupted phase has no end record or measured duration.
 
 The [reader tests](test/read-run.test.ts) show how to find a verification time, identify a retry,
-and recognize an interrupted attempt. The [ranking example](https://github.com/robertfmurdock/testmints-js/blob/HEAD/examples/rank.mts)
+and recognize an interrupted attempt. The [ranking example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/rank.mts)
 sorts passing attempts by verification time, fastest first. It refuses incomplete runs and
 excludes tests with an unattributed failure.
 
@@ -247,7 +247,7 @@ can include them.
 ### Did setup get cheaper?
 
 A wait removed from setup saves time. A wait moved into exercise only looks like a saving if
-setup is all you compare. The [comparison example](https://github.com/robertfmurdock/testmints-js/blob/HEAD/examples/compare.mts)
+setup is all you compare. The [comparison example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/compare.mts)
 puts every phase beside the setup change. Copy it into your project and edit it to suit. Node 22.18
 and later can run it without compiling.
 
@@ -282,7 +282,17 @@ Repeat `--before` and `--after` to compare several runs by median and range. Cha
 milliseconds because a phase that started at zero has no meaningful percentage. The script sets
 no budget. The [comparison tests](test/compare.test.ts) show each of these cases.
 
+## Versions
+
+This package shares the [TestMints release version](https://github.com/robertfmurdock/testmints).
+The first changed package after 0.0.20 jumps to the root version. Pins and 0.0.x ranges
+will need an explicit update to cross that gap. Kotlin-only releases skip npm, so a missing
+version between two npm releases is normal.
+
 ## Development
+
+From the checkout root, `./gradlew :javascript:check` provisions Node 24, npm and Chromium.
+For direct use here, run `npm ci` and `npx playwright install chromium` first.
 
 `npm run check` runs formatting/lint checks, type fixtures, and the test suite. Every test is both
 evidence for the library and an example of its intended use. Core-contract scenarios also use
@@ -292,4 +302,4 @@ same test shape.
 Contributors should begin with [the project philosophy](docs/project-philosophy.md). The
 [library direction log](docs/library-direction.md) captures longer-term design questions that are
 not current commitments. Maintainers can follow the [publishing guide](docs/publishing.md) for the
-one-time `0.0.0` bootstrap and the subsequent trunk-based release flow.
+shared release and retry procedure.

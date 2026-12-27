@@ -1,0 +1,118 @@
+# MINT-28 — Migrate testmints-js into TestMints with its Git history
+
+## Goal
+
+Maintain Kotlin and TypeScript in one checkout, with one Gradle entry
+point, one MINT queue and one release version. Preserve the JavaScript
+commit history and keep @continuous-excellence/testmints-js available
+under its existing name. Publish to npm only when the package changes.
+
+## Flow
+
+1. A contributor changes the TypeScript package under javascript/ and runs
+   `./gradlew :javascript:check` or the existing npm scripts.
+2. A reviewer runs `./gradlew assemble check` from the root and sees results
+   for both implementations. A failing JS check fails the root check.
+3. A Kotlin-only release leaves npm at its last published version. The next
+   JS change can trigger a stable release on its own and takes that release's
+   version, skipping intervening numbers.
+
+## Constraints and acceptance evidence
+
+- Preserve original commit IDs and both merge parents through integration.
+  From a fresh clone, verify `git merge-base --is-ancestor <source-sha> HEAD`
+  and compare `<import-sha>:javascript` with `<source-sha>^{tree}` before
+  adaptations. Keep legacy npm tags out of the root version calculation.
+- Preserve the package license, CLI, exports, types, lockfile and examples.
+  Install the verified tarball outside the checkout and exercise the CLI,
+  core, /node, Vitest, Playwright and reporter entry points.
+- Rehearse the following on clean checkouts with publication disabled.
+  Keep existing branch, snapshot and Maven publication rules.
+
+  | Change | Expected release decision on master |
+  | --- | --- |
+  | Kotlin artifacts only | Shared release, skip npm |
+  | Shipped JS only, including a README or executable-bit change | Shared release, publish npm |
+  | Both implementations | One version and tag, publish npm once |
+  | Only generated npm version or ignored devDependencies change | No release from JS |
+  | Neither fingerprint changes | Snapshot, skip npm |
+
+- Prove that failed registry reads and conflicting versions block npm
+  delivery. Rehearse recovery after tagging and after an accepted upload.
+  A retry must verify an existing package and avoid duplicate publication.
+
+## Plan
+
+1. Refresh both branch tips, tags and npm latest. Inventory outstanding
+   branches, issues and PRs. Preserve a mirror with the original refs.
+   Rehearse the [MINT-27 subtree import](../work_completed/MINT-27-investigate-testmints-js.md#cutover-order)
+   on a disposable branch. Check version calculation against imported
+   commit messages. Freeze sibling changes and repeat at the pinned tip
+   for the actual import. Keep the merge separate from adaptations and
+   ensure the integration method cannot squash or rebase away its ancestry.
+2. Add javascript/ as a fifth included build. Connect assemble, check and
+   clean to the root. Provision Node, pinned npm and Chromium for the npm
+   scripts. Collect JS results without rerunning tests. Move dependency
+   automation to the root, scope its edits to javascript/ and verify the
+   updater's branch, permissions, cache and lockfile paths.
+3. Feed a deterministic manifest of packed files into the aggregate
+   fingerprint using the [tested approach](../work_completed/MINT-27-investigate-testmints-js.md#fingerprint-integration).
+   Reuse the package comparator's rules. Remove the separate JS version
+   calculation and tagging. Pack at the root stable version, verify the
+   tarball, compare against the exact version resolved from npm latest
+   and publish those same bytes only on a difference. Serialize attempts.
+   The [shared plugin proposal](https://github.com/robertfmurdock/ze-great-tools/issues/431)
+   is optional. Do not wait for it.
+4. Update both READMEs, the skill reference, package metadata and contributor
+   guidance. Explain the npm version jump and gaps. Preserve JMIN lookup,
+   move still-active work including JMIN-6 and JMIN-8 if open into linked
+   MINT cards, and transfer or link outstanding issues and PRs.
+5. Run the acceptance checks and review CI evidence. Coordinate the switch
+   to npm trusted publishing for the destination workflow. Disable sibling
+   automation before enabling its replacement. Verify the first changed
+   release's tag, npm contents, provenance and installation before archiving
+   the sibling. If cutover fails, keep only one publisher enabled and
+   reconcile any partially delivered version before resuming.
+
+## Execution log
+
+- 2026-12-27 — Opened from [MINT-27](../work_completed/MINT-27-investigate-testmints-js.md).
+  Next, record the current source and destination SHAs and rehearse the
+  history-preserving import with release jobs disabled.
+
+- 2026-12-27 — Remote master 1ab28aeb9d9ace73ed7dcb100223606e95794816
+  (12.8.4 previous), main 9708b4b745789b787693a07953bc218ef3063fd7
+  (0.0.20 tag and npm latest). Mirrored all sibling refs locally under
+  `.git/mint28-mirror.git`. Its 58 non-main branches are updater branches
+  with no open PRs. Destination had 32 branches, no open PRs and issue
+  #708. Keep the sibling discussions linked during cutover, including
+  [saved runs](https://github.com/robertfmurdock/testmints-js/issues/55),
+  [resource costs](https://github.com/robertfmurdock/testmints-js/issues/56),
+  [observers](https://github.com/robertfmurdock/testmints-js/issues/57),
+  [comparison](https://github.com/robertfmurdock/testmints-js/issues/58)
+  and [timings](https://github.com/robertfmurdock/testmints-js/issues/59).
+- Rehearsed the signed two-parent import in a clone. Tagger calculated
+  12.8.5-SNAPSHOT while ahead, then 12.8.5 with simulated matching upstream.
+  Rechecked main and adopted the same signed commit 7c8a003c on a new
+  integration branch. A fresh clone passed merge-base and both trees were
+  26dba59cf9172284eb02284217254cdf32a7a90f. CI checks that ancestry.
+  Sibling changes are not frozen. Recheck before merging without squash or rebase.
+- Added the fifth included build and gated root workflows. Moved JMIN-6
+  and JMIN-8 into [MINT-29](MINT-29-operation-timings.md) and
+  [MINT-30](MINT-30-owned-tasks.md). Verified archived JMIN lookup.
+  No repository secret named DEPENDENCY_UPDATE_TOKEN was listed. Check
+  organization access and branch permissions before enabling the updater.
+- Ran `./gradlew assemble check -Pversion=12.8.5` with 409 tasks executed,
+  4 from cache and 626 up-to-date. Vitest passed 173 tests across 16 files
+  and one JSON report produced the same counts. `:javascript:verifyRelease`
+  installed the tarball outside the checkout, checked its version, all five
+  entry points, lifecycle and CLI. Live read-only comparison against 0.0.20
+  identified README.md and package.json. With a simulated registry and
+  real packed archives, retry returned publish=false for matching 12.8.5,
+  rejected a README conflict and failed closed on HTTP 503.
+
+## Outcome
+
+Local integration under verification. Follow the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
+after CI review. No remote changes, tag or upload. Keep this card active
+through the first verified release and sibling retirement.

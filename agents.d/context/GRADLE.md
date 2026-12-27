@@ -16,7 +16,7 @@ intended scenarios. Distinguish executed tests from cached results, skipped
 tasks and targets unavailable on this host.
 
 Run `./gradlew check -q --console=plain` before handing off behavior, test or
-build changes. The [root check](../../build.gradle.kts) aggregates the four
+build changes. The [root check](../../build.gradle.kts) aggregates the five
 [included builds](../../settings.gradle.kts). Report failures and meaningful
 gaps. For research or documentation alone, check the relevant claims, examples
 and links. A full build is unnecessary unless the change affects its output.

@@ -10,3 +10,4 @@ coverage/
 test-results/
 .idea/
 *.tsbuildinfo
+check-results/

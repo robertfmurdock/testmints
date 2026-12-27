@@ -1,49 +1,50 @@
 # Publishing Testmints
 
-Testmints is incubating experimental software. Publishing makes its artifacts inspectable; it does
-not make them a supported integration target.
+[Build](../../.github/workflows/main.yml) owns the release on master. Tagger selects
+one stable version for both implementations. For example, a Kotlin change can release
+12.8.5 while npm stays on 0.0.20. A changed package at 12.8.6 goes straight to 12.8.6.
+Branches and snapshots never publish npm packages.
 
-## One-time bootstrap
-
-The release workflow deliberately does not publish `0.0.0`. An authorized npm maintainer seeds
-that version locally, then removes it after configuring npm trusted publishing:
-
-```sh
-npm run check
-RELEASE_VERSION=0.0.0 npm run release:pack
-RELEASE_VERSION=0.0.0 npm run release:verify -- .release/*.tgz
-npm publish .release/*.tgz --access public
-git tag -a 0.0.0 -m "0.0.0"
-git push origin 0.0.0
-```
-
-Configure npm trusted publishing for package `@continuous-excellence/testmints-js`, GitHub
-repository `robertfmurdock/testmints-js`, and workflow `release.yml`. Grant that publisher direct
-`npm publish` permission. Then remove the bootstrap version from npm while retaining the `0.0.0`
-Git tag:
+Run these commands at the repository root to rehearse without publishing.
 
 ```sh
-npm unpublish @continuous-excellence/testmints-js@0.0.0
+./gradlew assemble check -Pversion=12.8.5
+./gradlew :javascript:verifyRelease -Pversion=12.8.5
+cd javascript
+RELEASE_VERSION=12.8.5 node scripts/compare-release.mjs @continuous-excellence/testmints-js .release/*.tgz
 ```
 
-The tag is Tagger's baseline. The next eligible commit on `main` publishes `0.0.1` through npm
-trusted publishing and then receives its matching Git tag.
+The aggregate fingerprint includes a sorted list of packed paths, executable bits
+and SHA-256 digests. The final comparison reads npm latest once and downloads that
+exact version. Both comparisons ignore the generated version and devDependencies
+in package.json. The release candidate goes through an isolated consumer install
+before tagging. The npm job downloads those verified bytes and checks the tag
+against the original master push before publishing with provenance.
 
-## Trunk releases
+## Switch publishers
 
-Every successful `main` commit is eligible for an implicit patch release unless its commit message
-includes `[none]`. Use `[patch]`, `[minor]`, or `[major]` to select a bump. The release job builds
-the exact commit that passed CI, with a local `main` tracking `origin/main` so Tagger can detect
-superseded commits.
+Keep both destination variables unset until cutover. Freeze the sibling, compare its
+main tip with the imported parent and bring across any intervening changes. Merge
+the integration branch with a merge commit or fast-forward. Squashing and rebasing
+lose the original ancestry. Verify the imported parent from a fresh master clone.
 
-After installing and verifying the candidate tarball as a consumer, CI compares it with the exact
-version at npm's `latest` tag. The comparison checks package paths, file contents, and executable
-bits. It ignores directory entries and archive metadata such as timestamps, ownership, entry order,
-compression, and other permission bits. The manifest is compared as JSON with its top-level
-`version` and `devDependencies` removed. README and LICENSE changes count.
+1. Disable the sibling release and updater workflows and wait for active jobs to finish.
+2. Move npm trusted publishing for `@continuous-excellence/testmints-js` to
+   `robertfmurdock/testmints`, workflow `main.yml`. Set the repository variable
+   `JAVASCRIPT_PUBLISH` to `true` for the first changed release.
+3. Give `DEPENDENCY_UPDATE_TOKEN` access to write contents and pull requests on this
+   repository. Check branch protections and auto-merge before setting
+   `JAVASCRIPT_UPDATER` to `true`.
+4. Verify the remote tag, npm contents, provenance and a clean installation before
+   archiving the sibling. If reverting the switch, disable the destination first
+   and reconcile any accepted upload before restoring the previous publisher.
 
-An identical package skips publication and creates no Git tag. For a changed package, CI first runs Tagger
-with `--dry-run=true` for the candidate version. If that succeeds, CI publishes with npm OIDC,
-confirms the version in the registry and pushes only the requested release tag.
-A registry or comparison error fails the release. A confirmed absent package can proceed only
-when `0.0.0` is the sole stable Git tag.
+## Retry after tagging
+
+Rerun the failed npm job. If the build failed after pushing its tag, dispatch Build
+on master with the original master push run ID. This path only delivers npm from
+that run's retained `npm-candidate` artifact. It never creates a tag or publishes
+Maven artifacts. An existing matching version at latest succeeds without an upload.
+Stop on registry errors, conflicting contents or inconsistent tags. Reconcile the
+registry and GitHub release before retrying. If the candidate expired or the
+published contents need correction, release a new version.

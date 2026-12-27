@@ -1,75 +1,13 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buffer } from "node:stream/consumers";
 import { isDeepStrictEqual, promisify } from "node:util";
-import { gunzip } from "node:zlib";
-import tar from "tar-stream";
+import { packageContents } from "./package-contents.mjs";
 
 const exec = promisify(execFile);
-const decompress = promisify(gunzip);
 const registry = "https://registry.npmjs.org";
 const stableVersion = /^\d+\.\d+\.\d+$/;
-const tarBlockSize = 512;
-
-async function packageContents(path) {
-	const archive = await decompress(await readFile(path));
-	const entries = tar.extract();
-	entries.end(archive);
-
-	// Archive order, compression, timestamps, ownership, directories and mode
-	// bits other than executable bits do not enter the comparison.
-	const contents = new Map();
-	const seen = new Set();
-	let endOfEntries = 0;
-	for await (const entry of entries) {
-		const { name, type, mode, size } = entry.header;
-		endOfEntries =
-			entry.offset + tarBlockSize * (1 + Math.ceil(size / tarBlockSize));
-		const parts = name.replace(/\/$/, "").split("/");
-		const archivePath = parts.join("/");
-		if (
-			parts[0] !== "package" ||
-			parts.some((part) => part === "" || part === "." || part === "..")
-		) {
-			throw new Error(`Invalid package path: ${JSON.stringify(name)}`);
-		}
-		if (seen.has(archivePath)) {
-			throw new Error(`Duplicate archive entry: ${JSON.stringify(name)}`);
-		}
-		seen.add(archivePath);
-		if (type === "directory") continue;
-		if (type !== "file" || parts.length < 2 || name.endsWith("/")) {
-			throw new Error(`Unsupported archive entry: ${JSON.stringify(name)}`);
-		}
-
-		const relativePath = parts.slice(1).join("/");
-		let contentsToCompare = await buffer(entry);
-		if (relativePath === "package.json") {
-			// Ignore the generated release version and development-only dependencies.
-			const manifest = JSON.parse(contentsToCompare.toString("utf8"));
-			if (typeof manifest?.version !== "string") {
-				throw new Error("Package manifest is missing its version");
-			}
-			delete manifest.version;
-			delete manifest.devDependencies;
-			contentsToCompare = manifest;
-		}
-		contents.set(relativePath, {
-			data: contentsToCompare,
-			executableBits: mode & 0o111,
-		});
-	}
-	const terminator = archive.subarray(endOfEntries);
-	if (terminator.length < 2 * tarBlockSize || terminator.some(Boolean)) {
-		throw new Error("Invalid tar archive terminator");
-	}
-	if (!contents.has("package.json")) {
-		throw new Error("Archive is missing package.json");
-	}
-	return contents;
-}
 
 async function latestVersion(packageName) {
 	const response = await fetch(
@@ -78,7 +16,7 @@ async function latestVersion(packageName) {
 			signal: AbortSignal.timeout(30_000),
 		},
 	);
-	if (response.status === 404) return undefined;
+
 	if (!response.ok) {
 		throw new Error(`npm registry lookup failed with HTTP ${response.status}`);
 	}
@@ -90,7 +28,7 @@ async function latestVersion(packageName) {
 	) {
 		throw new Error(`npm latest points to an unknown version: ${version}`);
 	}
-	return version;
+	return { latest: version, versions: metadata.versions };
 }
 
 async function publishedContents(packageName, version) {
@@ -107,29 +45,22 @@ async function publishedContents(packageName, version) {
 			directory,
 		]);
 		const [baseline] = JSON.parse(stdout);
-		return await packageContents(join(directory, baseline.filename));
+		return await packageContents(join(directory, baseline.filename), version);
 	} finally {
 		await rm(directory, { recursive: true, force: true });
 	}
 }
 
 async function shouldPublish(packageName, candidate) {
-	const current = await packageContents(candidate);
-	const version = await latestVersion(packageName);
-	if (version === undefined) {
-		const { stdout } = await exec("git", ["tag", "--list"]);
-		const stableTags = stdout
-			.split(/\r?\n/)
-			.filter((tag) => stableVersion.test(tag));
-		if (!isDeepStrictEqual(stableTags, ["0.0.0"])) {
-			throw new Error(`npm package ${packageName} is missing after bootstrap`);
-		}
-		console.error("npm package is absent and only the bootstrap tag exists.");
-		return true;
-	}
-
-	console.error(`Comparing with ${packageName}@${version}`);
-	const previous = await publishedContents(packageName, version);
+	const version = process.env.RELEASE_VERSION;
+	if (!stableVersion.test(version))
+		throw new Error("Expected stable RELEASE_VERSION");
+	const current = await packageContents(candidate, version);
+	const { latest, versions } = await latestVersion(packageName);
+	const exists = Object.hasOwn(versions, version);
+	const baseline = exists ? version : latest;
+	console.error(`Comparing with ${packageName}@${baseline}`);
+	const previous = await publishedContents(packageName, baseline);
 	const paths = new Set([...current.keys(), ...previous.keys()]);
 	const changed = [...paths]
 		.sort()
@@ -139,6 +70,12 @@ async function shouldPublish(packageName, candidate) {
 	for (const path of changed) {
 		console.error(`Changed package path: ${JSON.stringify(path)}`);
 	}
+	if (exists && changed.length)
+		throw new Error(`Conflicting npm version ${version}`);
+	if (version.localeCompare(latest, "en", { numeric: true }) < 0)
+		throw new Error("Refusing to roll back npm latest");
+	if (exists && latest !== version)
+		throw new Error("Published version exists but latest is behind");
 	if (changed.length === 0) {
 		console.error("Package contents match. Skipping the release.");
 	}

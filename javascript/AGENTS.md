@@ -25,20 +25,6 @@ as someone discovering the feature and assess both what the examples teach and w
 
 ## Work cards
 
-Track reviewed work in Git with [Work Cards](https://github.com/robertfmurdock/ze-great-tools).
-GitHub issues are proposals. Add a card when the team selects a deliverable and link
-the source discussion. Use the [Work Cards skill](.agents/skills/work-cards/SKILL.md)
-with `npm run cards --` in place of `work-cards` (Node 23+).
-
-- Run `npm run cards -- list` for active work and `npm run cards -- explain JMIN-1` for one card.
-- Set **Kind** to `Delivery` for a selected behavior or `Investigation` for a question.
-  An investigation closes with a working example and a recorded decision, even when
-  existing tools suffice. Filter with `npm run cards -- list --filter-field kind --filter-value Investigation`.
-- Start with the smallest useful scenario. Name a plausible mistake the example would catch
-  and record how you verified that it catches it.
-- Use `npm run cards -- next` and `npm run cards -- example` before writing
-  `agents.d/work/JMIN-<number>-<slug>.md`. The suggested ID is not reserved.
-- Record decisions and verification in the execution log. When delivered, check
-  `npm run cards -- references JMIN-1` with the actual ID, move the file to
-  `agents.d/work_completed/` and update affected links. List completed work with
-  `npm run cards -- list --status archived`.
+Use the [root MINT queue](../AGENTS.md#work-cards) for all new work.
+From this directory, `npm run cards -- explain JMIN-1` and
+`npm run cards -- list --status archived` look up historical decisions.

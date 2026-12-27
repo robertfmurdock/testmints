@@ -5,7 +5,10 @@ import { dirname } from "node:path";
 
 const input = process.argv[2] ?? "check-results/vitest-results.json";
 const output = process.argv[3] ?? "check-results/test-summary.json";
-const runId = positiveInteger(process.env.GITHUB_RUN_ID, "GITHUB_RUN_ID");
+const runId = positiveInteger(
+	process.env.GITHUB_RUN_ID ?? "1",
+	"GITHUB_RUN_ID",
+);
 const runAttempt = positiveInteger(
 	process.env.GITHUB_RUN_ATTEMPT ?? "1",
 	"GITHUB_RUN_ATTEMPT",

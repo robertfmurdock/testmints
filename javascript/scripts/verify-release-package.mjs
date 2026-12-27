@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
@@ -24,11 +24,24 @@ try {
 		directory,
 		resolve(tarball),
 	]);
+	const installed = JSON.parse(
+		await readFile(
+			resolve(
+				directory,
+				"node_modules/@continuous-excellence/testmints-js/package.json",
+			),
+			"utf8",
+		),
+	);
+	if (installed.version !== version)
+		throw new Error("Unexpected installed version");
 	await writeFile(
 		resolve(directory, "verify.mjs"),
 		[
 			'import assert from "node:assert/strict";',
 			'import { executeDefinition, validateDefinition } from "@continuous-excellence/testmints-js";',
+			'import { readRun } from "@continuous-excellence/testmints-js/node";',
+			'assert.equal(typeof readRun, "function");',
 			'import { mint as vitestMint } from "@continuous-excellence/testmints-js/vitest";',
 			'import { mint } from "@continuous-excellence/testmints-js/playwright";',
 			'import TestmintsPlaywrightReporter from "@continuous-excellence/testmints-js/playwright/reporter";',

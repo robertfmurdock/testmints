@@ -70,7 +70,7 @@ tagger {
 }
 
 fingerprintConfig {
-    includedBuilds = listOf("libraries", "plugins")
+    includedBuilds = listOf("libraries", "plugins", "javascript")
 }
 
 // Recheck the Central quota pause when Gradle reuses the configuration cache.
@@ -85,6 +85,7 @@ abstract class MavenReleasesPaused : ValueSource<Boolean, ValueSourceParameters.
 tasks {
     assemble {
         dependsOn(aggregateFingerprints)
+        dependsOn(gradle.includedBuild("javascript").task(":assemble"))
     }
     val librariesBuild = gradle.includedBuild("libraries")
     val publishableBuilds = listOf(
@@ -121,6 +122,7 @@ tasks {
         group = "verification"
         description = "Collects test reports and results."
         from(collectedReports)
+        from("javascript/check-results") { into("javascript") }
         into(rootProject.layout.buildDirectory.dir("test-output/${project.path}".replace(":", "/")))
     }
     register("formatKotlin") {
@@ -136,11 +138,13 @@ tasks {
         dependsOn(provider { includedBuilds.map { it.task(":lintKotlin") } })
     }
     check {
+        dependsOn(gradle.includedBuild("javascript").task(":check"))
         dependsOn(provider { (getTasksByName("check", true) - this).toList() })
         dependsOn(provider { includedBuilds.map { it.task(":check") } })
         finalizedBy("dashboardTestSummary")
     }
     clean {
+        dependsOn(gradle.includedBuild("javascript").task(":clean"))
         dependsOn(provider { includedBuilds.map { it.task(":clean") } })
     }
     release {

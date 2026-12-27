@@ -6,6 +6,9 @@
 		"includes": [
 			"**",
 			"!dist",
+			"!build",
+			"!.gradle",
+			"!check-results",
 			"!node_modules",
 			"!.agents/skills/work-cards/SKILL.md",
 			"!.release",

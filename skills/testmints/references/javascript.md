@@ -1,6 +1,6 @@
 # JavaScript and TypeScript Testmints
 
-Use the project's existing runner and version of `@continuous-excellence/testmints-js`. The library is incubating. Follow its [README](https://github.com/robertfmurdock/testmints-js#readme) for current integration status and examples.
+Use the project's existing runner and version of `@continuous-excellence/testmints-js`. The library is incubating. Follow its [README](https://github.com/robertfmurdock/testmints/tree/master/javascript#readme) for current integration status and examples.
 
 ## Register the test and return its work
 

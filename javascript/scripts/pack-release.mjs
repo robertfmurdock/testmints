@@ -4,15 +4,19 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 
+import { packageContents } from "./package-contents.mjs";
+
 const exec = promisify(execFile);
-const version = process.env.RELEASE_VERSION;
+
+const probe = process.argv[2] === "--manifest";
+const version = probe ? "0.0.0" : process.env.RELEASE_VERSION;
 
 if (version === undefined || !/^\d+\.\d+\.\d+$/.test(version)) {
 	throw new Error("RELEASE_VERSION must be a stable semantic version.");
 }
 
 const root = process.cwd();
-const releaseDirectory = resolve(root, ".release");
+const releaseDirectory = resolve(root, probe ? "build/probe" : ".release");
 const stagingDirectory = await mkdtemp(resolve(tmpdir(), "testmints-release-"));
 
 try {
@@ -53,7 +57,17 @@ try {
 			: undefined;
 	if (typeof filename !== "string")
 		throw new Error("npm pack did not report a tarball.");
-	console.log(resolve(releaseDirectory, filename));
+	const candidate = resolve(releaseDirectory, filename);
+	if (probe) {
+		const contents = await packageContents(candidate, version);
+		const entries = [...contents.keys()]
+			.sort()
+			.map((path) => [path, contents.get(path)]);
+		await writeFile(
+			resolve(root, "build/contents.json"),
+			JSON.stringify(entries),
+		);
+	} else console.log(candidate);
 } finally {
 	await rm(stagingDirectory, { recursive: true, force: true });
 }

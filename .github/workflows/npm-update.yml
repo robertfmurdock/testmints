@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   update:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/master' && vars.JAVASCRIPT_UPDATER == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: javascript/package-lock.json
 
       - name: Pin npm
         run: |
@@ -36,11 +37,12 @@ jobs:
       - name: Update development dependencies and refresh the lockfile
         id: dependencies
         run: |
+          cd javascript
           biome_version_expression='require("./package-lock.json").packages["node_modules/@biomejs/biome"].version'
           previous_biome_version="$(node -p "$biome_version_expression")"
           npm exec --yes --ignore-scripts --package=npm-check-updates@23.1.1 -- ncu --dep dev --upgrade
           npm update --package-lock-only --ignore-scripts
-          if [[ -n "$(git status --porcelain -- . ':!package.json' ':!package-lock.json')" ]]; then
+          if [[ -n "$(git -C .. status --porcelain -- . ':!javascript/package.json' ':!javascript/package-lock.json')" ]]; then
             echo "::error::The updater changed files outside package.json and package-lock.json."
             exit 1
           fi
@@ -52,17 +54,18 @@ jobs:
       - name: Migrate Biome configuration and format
         if: steps.dependencies.outputs.biome_changed == 'true'
         run: |
+          cd javascript
           npm ci --ignore-scripts
           ./node_modules/.bin/biome migrate --write
           ./node_modules/.bin/biome format --write .
 
       - name: Open an auto-merge pull request
         env:
-          # Pushes and merges must trigger Check and publish.
+          # Pushes and merges must trigger Build.
           GH_TOKEN: ${{ secrets.DEPENDENCY_UPDATE_TOKEN }}
         run: |
-          if [[ -n "$(git ls-files --others --exclude-standard)" ]] || ! git diff --quiet HEAD -- .github; then
-            echo "::error::The update created untracked files or modified GitHub configuration."
+          if [[ -n "$(git ls-files --others --exclude-standard)" ]] || ! git diff --quiet HEAD -- . ':!javascript/**'; then
+            echo "::error::The update created untracked files or modified files outside javascript/."
             exit 1
           fi
           if git diff --quiet HEAD; then
@@ -74,16 +77,16 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --create "$branch"
-          git add --update
+          git add --update -- javascript/
           git commit -m "[patch] update npm dependencies"
           gh auth setup-git
           git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          open_branches="$(gh pr list --base main --limit 100 --json headRefName,isCrossRepository \
+          open_branches="$(gh pr list --base master --limit 100 --json headRefName,isCrossRepository \
             --jq '.[] | select(.isCrossRepository == false) | .headRefName | select(startswith("automation/npm-dependencies-"))')"
           while IFS= read -r open_branch; do
             [[ -n "$open_branch" ]] || continue
             git fetch --no-tags origin "refs/heads/$open_branch"
-            if git diff --quiet FETCH_HEAD HEAD -- package.json package-lock.json biome.json; then
+            if git diff --quiet FETCH_HEAD HEAD -- javascript/; then
               if ! git merge-base --is-ancestor HEAD^ FETCH_HEAD; then
                 gh pr update-branch "$open_branch"
               fi
@@ -93,9 +96,9 @@ jobs:
           done <<< "$open_branches"
           git push --set-upstream origin "$branch"
 
-          if ! pr_url="$(gh pr create --base main --head "$branch" \
+          if ! pr_url="$(gh pr create --base master --head "$branch" \
             --title "[patch] update npm dependencies" \
-            --body "Scheduled npm dependency updates with Biome configuration migration and formatting when Biome changes. The Check and publish workflow validates this branch.")"; then
+            --body "Scheduled npm dependency updates with Biome configuration migration and formatting when Biome changes. The Build workflow validates this branch.")"; then
             git push origin --delete "$branch"
             exit 1
           fi

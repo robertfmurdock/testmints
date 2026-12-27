@@ -27,3 +27,5 @@ A refresh scenario loads a board in setup. A navigation scenario loads it in exe
 2. Publish a working recipe with a [saved-run query](../work_completed/JMIN-1-read-run.md). Close with the ordinary wrapper if it answers the question. Otherwise document the smallest remaining portability gap and defer API design.
 
 ## Execution log
+
+- 2026-12-27 — Transferred to [MINT-29](../../../agents.d/work/MINT-29-operation-timings.md). The investigation remains open there.

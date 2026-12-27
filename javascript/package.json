@@ -5,12 +5,13 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/robertfmurdock/testmints-js.git"
+		"url": "git+https://github.com/robertfmurdock/testmints.git",
+		"directory": "javascript"
 	},
 	"bugs": {
-		"url": "https://github.com/robertfmurdock/testmints-js/issues"
+		"url": "https://github.com/robertfmurdock/testmints/issues"
 	},
-	"homepage": "https://github.com/robertfmurdock/testmints-js#readme",
+	"homepage": "https://github.com/robertfmurdock/testmints/tree/master/javascript#readme",
 	"type": "module",
 	"bin": {
 		"testmints": "./dist/cli.js"
@@ -56,20 +57,20 @@
 		"build": "tsc -p tsconfig.build.json",
 		"typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/types/tsconfig.json --noEmit",
 		"test": "vitest run",
+		"test:summary": "node scripts/dashboard-test-summary.mjs",
 		"test:playwright": "playwright test -c test/playwright.config.ts",
 		"test:watch": "vitest",
 		"lint": "biome check .",
 		"format": "biome check --write .",
 		"check": "npm run lint && npm run typecheck && npm run test",
-		"release:version": "bash scripts/release-version.sh",
-		"release:pack": "npm run build && node scripts/pack-release.mjs",
+		"release:pack": "npm run build && npm run release:stage",
+		"release:stage": "node scripts/pack-release.mjs",
 		"release:verify": "node scripts/verify-release-package.mjs",
-		"release:tag": "bash scripts/tag-release.sh",
-		"cards": "work-cards"
+		"cards": "work-cards",
+		"release:manifest": "node scripts/pack-release.mjs --manifest"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.12",
-		"@continuous-excellence/tagger": "5.27.0",
 		"@continuous-excellence/work-cards": "5.28.0",
 		"@playwright/test": "^1.66.1",
 		"@types/node": "^26.6.12",
