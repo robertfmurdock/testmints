@@ -8,6 +8,18 @@ move to the caller, and which mistakes become impossible? Prefer a default
 that makes the ordinary case safe. Add a setting or overload when a concrete
 use needs it and a test demonstrates the difference.
 
+A useful abstraction lets callers stop thinking about a recurring problem.
+Weigh the cost of maintaining it against the work it saves on every use.
+Callers should rarely need to look inside. When they do, use names and
+structure that help them recover the model and see who decides what.
+
+Leave room for uses we haven't imagined. Before giving familiar Kotlin
+syntax a new meaning or restricting an extension point, try an ordinary
+caller’s example. What becomes easier to say? What becomes harder or
+impossible? A timer that can measure only one invocation, for example,
+can [omit the measurement](../../libraries/standard/src/commonTest/kotlin/com/zegreatrob/testmints/MintTimingsTest.kt)
+and still let a wrapper run the test twice.
+
 Give each decision one owner. Resolve competing inputs together, then pass
 the result to the code that acts on it. Use Kotlin types to exclude invalid
 states after validation. Before repeating a change across modules, look for

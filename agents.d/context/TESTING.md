@@ -25,6 +25,11 @@ Use the [shared skill](../../skills/testmints/SKILL.md) for phase design and
 
 ## Choose an observation that survives the mistake
 
+Use the parts of TestMints we've already established to test the next part.
+Writing real tests with them gives us continuing evidence about how they
+work together. Revisit that trust when a change could also affect the
+mechanism we rely on to detect it.
+
 ### Can the assertion still run?
 
 In [TestMintsTest](../../libraries/standard/src/commonTest/kotlin/com/zegreatrob/testmints/TestMintsTest.kt),

@@ -25,6 +25,11 @@ cards that can be implemented and verified in any order. Keep steps that
 only deliver value together on one card. If a dependency is unavoidable,
 name it and explain why.
 
+An experiment can earn its own card through what we learn. Describe the
+idea, who would use it and what trying it could teach us. Test the behavior
+the experiment promises while its longer-term value is still open. Record
+what you learned, including any reason to discard the implementation.
+
 If no active card fits, run `./gradlew nextWorkCardId --prefix=MINT -q`.
 Write `agents.d/work/MINT-<number>-<slug>.md` using the six headings in
 [the example](WORK_CARD_EXAMPLE.md) (`./gradlew showWorkCardExample -q`).

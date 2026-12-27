@@ -4,6 +4,10 @@ Follow the links that match the task. Keep each convention in one place.
 Cards and investigation logs preserve decisions and evidence. Check current
 code before relying on them for present behavior.
 
+TestMints has a playful history. Preserve the personality of examples when
+refactoring. A memorable name or a little humor is welcome when it helps
+someone enjoy or remember the point.
+
 - For production code, lifecycle semantics, DSLs and API changes, read
   [library design](agents.d/context/LIBRARY_DESIGN.md).
 - For validation, build logic, dependencies, tooling, CI or publication, read
