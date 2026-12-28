@@ -38,6 +38,14 @@ and links. A full build is unnecessary unless the change affects its output.
 - For Kotlin or JS dependency updates follow the
   [override cleanup instructions](../../AGENTS.md#dependency-override-cleanup).
 
+## Dependency updates
+
+Run `./gradlew updateDependencies` to reproduce the [daily update job](../../.github/workflows/gradle-update.yml).
+It updates version catalogs and JavaScript development dependencies, refreshes
+`javascript/package-lock.json` and migrates Biome when its locked version changes.
+A fresh Gradle invocation then reads the updated catalogs to regenerate Kotlin's
+Yarn locks. Review the combined diff before merging the single update PR.
+
 ## Publication
 
 Check the [BOM](../../libraries/testmints-bom/build.gradle.kts), coordinates,

@@ -53,8 +53,8 @@ under its existing name. Publish to npm only when the package changes.
 2. Add javascript/ as a fifth included build. Connect assemble, check and
    clean to the root. Provision Node, pinned npm and Chromium for the npm
    scripts. Collect JS results without rerunning tests. Move dependency
-   automation to the root, scope its edits to javascript/ and verify the
-   updater's branch, permissions, cache and lockfile paths.
+   automation into the daily Gradle job. Use a single root task and PR for
+   catalog, Yarn and npm updates. Keep npm edits inside javascript/.
 3. Feed a deterministic manifest of packed files into the aggregate
    fingerprint using the [tested approach](../work_completed/MINT-27-investigate-testmints-js.md#fingerprint-integration).
    Reuse the package comparator's rules. Remove the separate JS version
@@ -133,8 +133,27 @@ under its existing name. Publish to npm only when the package changes.
   the existing version, with one upload total and byte-identical contents.
   This does not test hosted artifact transfer, OIDC or provenance.
 
+- [Branch CI on ae63c78d](https://github.com/robertfmurdock/testmints/actions/runs/52174137906)
+  passed 852 Kotlin and 173 JavaScript tests. The branch built a snapshot
+  and skipped npm publication.
+- 2026-12-27 — RoB requested one update job and Gradle task. The daily
+  [dependency workflow](../../.github/workflows/gradle-update.yml) now uses
+  `./gradlew updateDependencies`, one PR branch and the existing TESTMINTS_PAT
+  and retry policy. This supersedes the separate npm schedule, token and
+  updater variable. Disable the sibling updater before merging on master.
+- Rehearsed the root task twice in a disposable clone. A simulated old
+  Biome lock triggered migration from 2.6.11 to 2.6.12. npm also upgraded
+  Work Cards from 5.28.0 to 5.29.0. Both Kotlin Yarn tasks ran after the
+  catalogs were written. The repeat reused both configuration caches,
+  found no further upgrades and skipped Biome migration. No dependency
+  bumps from the rehearsal are included here. The workflow guard accepted
+  combined catalog, Yarn and package edits and rejected an unrelated
+  tracked README edit and an untracked file in separate probes.
+  Root `check -q --console=plain` passed with 1,060 Kotlin and 173 JS
+  tests reported locally. The scheduled PR job requires master.
+
 ## Outcome
 
 Local integration verified on `mint-28-integration`. Follow the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
-after CI review. No push, public tag or registry upload. Keep this card active
+after CI review. No public tag or registry upload. Keep this card active
 through the first verified release and sibling retirement.

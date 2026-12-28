@@ -55,6 +55,7 @@
 	},
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
+		"update:dependencies": "node scripts/update-dependencies.mjs",
 		"typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/types/tsconfig.json --noEmit",
 		"test": "vitest run",
 		"test:summary": "node scripts/dashboard-test-summary.mjs",

@@ -23,19 +23,18 @@ against the original master push before publishing with provenance.
 
 ## Switch publishers
 
-Keep both destination variables unset until cutover. Freeze the sibling, compare its
+Keep `JAVASCRIPT_PUBLISH` unset until cutover. Freeze the sibling, compare its
 main tip with the imported parent and bring across any intervening changes. Merge
 the integration branch with a merge commit or fast-forward. Squashing and rebasing
 lose the original ancestry. Verify the imported parent from a fresh master clone.
 
-1. Disable the sibling release and updater workflows and wait for active jobs to finish.
+1. Before merging, disable the sibling release and updater workflows and wait for
+   active jobs to finish. The [daily dependency job](../../.github/workflows/gradle-update.yml)
+   starts managing npm on master as soon as the migration lands.
 2. Move npm trusted publishing for `@continuous-excellence/testmints-js` to
    `robertfmurdock/testmints`, workflow `main.yml`. Set the repository variable
    `JAVASCRIPT_PUBLISH` to `true` for the first changed release.
-3. Give `DEPENDENCY_UPDATE_TOKEN` access to write contents and pull requests on this
-   repository. Check branch protections and auto-merge before setting
-   `JAVASCRIPT_UPDATER` to `true`.
-4. Verify the remote tag, npm contents, provenance and a clean installation before
+3. Verify the remote tag, npm contents, provenance and a clean installation before
    archiving the sibling. If reverting the switch, disable the destination first
    and reconcile any accepted upload before restoring the previous publisher.
 

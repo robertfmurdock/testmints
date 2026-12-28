@@ -14,6 +14,12 @@ node {
     npmInstallCommand.set("ci")
 }
 
+tasks.register<NpmTask>("updateDependencies") {
+    group = "build setup"
+    description = "Updates development dependencies, the npm lockfile and Biome configuration."
+    args.set(listOf("run", "update:dependencies"))
+}
+
 val npmBuild = tasks.register<NpmTask>("npmBuild") {
     dependsOn(tasks.npmInstall)
     args.set(listOf("run", "build"))

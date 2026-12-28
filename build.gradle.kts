@@ -107,7 +107,15 @@ tasks {
             dependsOn(provider { publishableBuilds.map { it.task(":publish") } })
         }
     }
+    register<Exec>("updateDependencies") {
+        group = "build setup"
+        description = "Updates Gradle catalogs, npm dependencies and Kotlin Yarn locks."
+        dependsOn("versionCatalogUpdate")
+        // Configure Kotlin again so Yarn resolves against the newly written catalogs.
+        commandLine(rootDir.resolve("gradlew"), "kotlinUpgradeYarnLock")
+    }
     "versionCatalogUpdate" {
+        dependsOn(gradle.includedBuild("javascript").task(":updateDependencies"))
         dependsOn(provider { catalogOwnerBuilds.map { it.task(":versionCatalogUpdate") } })
     }
     register("kotlinUpgradeYarnLock") {
