@@ -44,10 +44,17 @@ val fixtureBuildInputs = listOf(".", "../libraries", "../convention-plugins").ma
 val fixtureKotlinVersion = libraryLibs.versions.kotlin.toolchain.get()
 
 tasks.named<Test>("functionalTest") {
+    val onGitHub = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
+    jvmArgumentProviders += TestKitHome(if (onGitHub) gradle.gradleUserHomeDir.resolve("testmints-test-kit") else null)
     inputs.files(fixtureBuildInputs)
         .withPropertyName("fixtureBuildInputs")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property("fixtureKotlinVersion", fixtureKotlinVersion)
     inputs.property("fixtureReleaseVersion", rootProject.version.toString())
     environment("FIXTURE_KOTLIN_VERSION", fixtureKotlinVersion)
+}
+
+// The location of TestKit's caches does not change what the consumers verify.
+class TestKitHome(@get:Internal val directory: File?) : CommandLineArgumentProvider {
+    override fun asArguments() = if (directory == null) emptyList() else listOf("-Dorg.gradle.testkit.dir=$directory")
 }

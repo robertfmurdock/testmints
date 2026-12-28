@@ -3,15 +3,16 @@ import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 
-import { expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
 import type { ResourceScope } from "../src/index.js";
 
 import { readManifest } from "../src/reporting.js";
-import { mint } from "../src/vitest.js";
+import { createMint, mint } from "../src/vitest.js";
 import { TestmintsReporter } from "../src/vitest-reporter.js";
 import { captureInspector } from "./capture-inspector.js";
 import { captureReportingErrors } from "./capture-reporting-errors.js";
 import {
+	memberReportCopies,
 	producerEvents,
 	recordingIn,
 	recordSuite,
@@ -434,6 +435,8 @@ test(
 	}),
 );
 
+const memberReportMint = createMint(memberReportCopies, afterAll);
+
 for (const scenario of [
 	{
 		name: "a truncated runner stream retains the preceding test result",
@@ -469,13 +472,8 @@ for (const scenario of [
 ] as const) {
 	test(
 		scenario.name,
-		mint({
-			setup: async ({ scope }) => {
-				const directory = await recordVitestRun(
-					scope,
-					"passed",
-					"test/fixtures/reporting.case.ts",
-				);
+		memberReportMint({
+			setup: async (directory) => {
 				const file =
 					scenario.stream === "runner"
 						? "runner.ndjson"

@@ -1,22 +1,25 @@
 import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { assert, expect, test } from "vitest";
-import type { ResourceScope, TestmintEvent } from "../src/index.js";
+import { afterAll, assert, expect, test } from "vitest";
+import type { TestmintEvent } from "../src/index.js";
 import { type RunAttempt, readRun } from "../src/node.js";
 import { readManifest } from "../src/reporting.js";
-import { mint } from "../src/vitest.js";
+import { createMint, mint } from "../src/vitest.js";
 import { captureOutcome } from "./capture-outcome.js";
 import {
+	memberReportCopies,
 	playwrightRetry,
 	producerEvents,
 	recordVitestRun,
 	runnerResults,
 } from "./saved-runs.js";
 
+const memberReportMint = createMint(memberReportCopies, afterAll);
+
 test(
 	"a saved member report shows how long verification took",
-	mint({
-		setup: ({ scope }) => recordMemberReport(scope),
+	memberReportMint({
+		setup: memberReportEvents,
 		exercise: ({ directory }) => readRun(directory),
 		verify: ({ attempts }, { verification }) => {
 			const report = onlyAttempt(attempts);
@@ -153,9 +156,8 @@ test(
 
 test(
 	"a later pass leaves the earlier runner failure visible for the same test",
-	mint({
-		setup: async ({ scope }) => {
-			const { directory } = await recordMemberReport(scope);
+	memberReportMint({
+		setup: async (directory) => {
 			const [pass] = await runnerResults(directory);
 			assert.isDefined(pass);
 			const failure = { ...pass, status: "failed" as const };
@@ -177,9 +179,9 @@ test(
 
 test(
 	"an interrupted retry leaves the completed attempt and the unfinished retry in order",
-	mint({
-		setup: async ({ scope }) => {
-			const { directory, path, events } = await recordMemberReport(scope);
+	memberReportMint({
+		setup: async (directory) => {
+			const { path, events } = await memberReportEvents(directory);
 			const start = events[0];
 			const end = events.at(-1);
 			if (start?.kind !== "attempt.start" || end?.kind !== "attempt.end")
@@ -205,10 +207,10 @@ test(
 
 test(
 	"two verification endings keep both durations so a comparison can reject the duplicate",
-	mint({
-		setup: async ({ scope }) => {
-			const { directory, path, events, verification } =
-				await recordMemberReport(scope);
+	memberReportMint({
+		setup: async (directory) => {
+			const { path, events, verification } =
+				await memberReportEvents(directory);
 			const second = {
 				...verification,
 				durationMs: verification.durationMs + 10,
@@ -234,10 +236,10 @@ test(
 
 test(
 	"phases follow producer sequence even when the file lists them in reverse",
-	mint({
-		setup: async ({ scope }) => {
-			const { directory, events, path, verification } =
-				await recordMemberReport(scope);
+	memberReportMint({
+		setup: async (directory) => {
+			const { events, path, verification } =
+				await memberReportEvents(directory);
 			const phases = events.slice(1, -1).reverse();
 			events.splice(1, phases.length, ...phases);
 			await writeEvents(path, events);
@@ -264,10 +266,10 @@ test(
 
 test(
 	"a truncated verification has a start but no duration even when Vitest reports a pass",
-	mint({
-		setup: async ({ scope }) => {
-			const { directory, path, events, verification } =
-				await recordMemberReport(scope);
+	memberReportMint({
+		setup: async (directory) => {
+			const { path, events, verification } =
+				await memberReportEvents(directory);
 			const beforeVerificationEnded = events.slice(
 				0,
 				events.indexOf(verification),
@@ -298,13 +300,8 @@ test(
 
 test(
 	"an unsupported manifest rejects the whole read even when the event files are valid",
-	mint({
-		setup: async ({ scope }) => {
-			const directory = await recordVitestRun(
-				scope,
-				"passed",
-				"test/fixtures/reporting.case.ts",
-			);
+	memberReportMint({
+		setup: async (directory) => {
 			const manifest = await readManifest(directory);
 			const version = 2;
 			await writeFile(
@@ -347,12 +344,7 @@ function failedThenPassed(attempts: RunAttempt[]) {
 	return { first, retry };
 }
 
-async function recordMemberReport(scope: ResourceScope) {
-	const directory = await recordVitestRun(
-		scope,
-		"passed",
-		"test/fixtures/reporting.case.ts",
-	);
+async function memberReportEvents(directory: string) {
 	const [file] = (await readManifest(directory)).producerFiles;
 	if (!file) throw new Error("Missing Vitest producer");
 	const path = resolve(directory, "events", file);

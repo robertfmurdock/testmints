@@ -54,6 +54,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/master' }}
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            testmints-test-kit/caches/modules-2
+            testmints-test-kit/caches/build-cache-1
+          gradle-home-cache-excludes: |
+            testmints-test-kit/**/*.lock
+            testmints-test-kit/**/gc.properties
       - uses: actions/setup-node@v7
         with:
           node-version-file: javascript/.node-version

@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { cp, readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
-import type { ResourceScope, TestmintEvent } from "../src/index.js";
+import type { ResourceScope, SetupTools, TestmintEvent } from "../src/index.js";
 import { type RunnerResultEvent, readManifest } from "../src/reporting.js";
 import type { SuiteTest } from "./fixtures/board-suite.case.js";
 import type { ProfileTest } from "./fixtures/shared-login.case.js";
@@ -91,6 +91,19 @@ export function recordVitestRun(
 ) {
 	return recordVitestWith({}, scope, expected, args);
 }
+
+/** Record once per suite. Each attempt can damage its own copy. */
+export const memberReportCopies = {
+	shared: ({ scope }: { scope: ResourceScope }) =>
+		recordVitestRun(scope, "passed", "test/fixtures/reporting.case.ts"),
+	attempt: {
+		before: async (original: string, { scope }: SetupTools) => {
+			const directory = await temporaryDirectory(scope, "member report copy");
+			await cp(original, directory, { recursive: true });
+			return directory;
+		},
+	},
+};
 
 /** Record a suite made of these tests, in this order. */
 export function recordSuite(
