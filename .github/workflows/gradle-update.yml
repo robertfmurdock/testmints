@@ -11,6 +11,8 @@ on:
 jobs:
   create-update-branch:
     name: "Create Update Branch"
+    if: github.ref == 'refs/heads/master'
+    concurrency: dependency-update
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -24,15 +26,27 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
-      - name: Update Deps
-        run: ./gradlew versionCatalogUpdate
-      - name: Update Yarn Lock
-        run: ./gradlew kotlinUpgradeYarnLock
+      - name: Cache npm downloads
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm/_cacache
+          key: npm-${{ runner.os }}-${{ hashFiles('javascript/package-lock.json') }}
+      - name: Update Gradle and npm dependencies
+        run: ./gradlew updateDependencies
+      - name: Check update scope
+        run: |
+          if [[ -n "$(git ls-files --others --exclude-standard)" ]] ||
+             ! git diff --quiet HEAD -- . ':!gradle/libs.versions.toml' \
+               ':!*/gradle/libs.versions.toml' ':!*/kotlin-js-store/*yarn.lock' ':!javascript/**'; then
+            echo "::error::Unexpected files in dependency update."
+            exit 1
+          fi
       - name: Create Pull Request
         id: cpr
         uses: peter-evans/create-pull-request@v8
         with:
-          branch: "create-pull-request/${{github.job}}/${{github.run_id}}"
+          branch: automation/dependency-updates
+          title: "[patch] Update Gradle and npm dependencies"
           commit-message: "[patch] libraries ${{github.workflow}}"
           labels: autorebase:opt-in
           token: ${{ secrets.TESTMINTS_PAT }}

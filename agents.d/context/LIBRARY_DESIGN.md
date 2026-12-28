@@ -46,6 +46,14 @@ Use the same observable example for shared promises and explain intentional
 differences. The [lifecycle](../../LIFECYCLE_HARDENING_LOG.md) and
 [cleanup](../../CLOSEABLE_CONTEXT_LOG.md) logs give historical rationale.
 
+Compare cleanup order in [standard Kotlin](../../libraries/standard/src/commonTest/kotlin/com/zegreatrob/testmints/CloseableContextTest.kt),
+[async Kotlin](../../libraries/async/src/commonTest/kotlin/com/zegreatrob/testmints/async/CloseableContextTest.kt)
+and [TypeScript](../../javascript/test/core.test.ts). Each keeps per-test resources
+available through verification and explicit teardown. When exercise fails,
+standard Kotlin skips explicit teardown and still closes a per-test
+`AutoCloseable`. Async Kotlin passes a null result to teardown. TypeScript
+passes the setup value to teardown and then releases scoped resources.
+
 ## Compatibility and migration
 
 Identify supported consumers before removing or narrowing an API. A repository

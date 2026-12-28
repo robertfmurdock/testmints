@@ -25,6 +25,10 @@ someone enjoy or remember the point.
 
 # Work cards
 
+For JavaScript work, also read [the package guidance](javascript/AGENTS.md).
+Use the root MINT queue for both languages. Run `./gradlew :javascript:check` for
+the focused suite and follow the [npm release guide](javascript/docs/publishing.md).
+
 For substantive work, use the [Work Cards skill](.agents/skills/work-cards/SKILL.md)
 and [checklist](agents.d/context/WORK_CHECKLIST.md). Run `./gradlew listWorkCards -q`
 from the root. Resume a matching card from its execution log or request a new ID

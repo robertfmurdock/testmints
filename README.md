@@ -6,6 +6,11 @@
 ![Latest Release](https://img.shields.io/github/v/release/robertfmurdock/testmints)
 ![GitHub commit activity](https://img.shields.io/github/commit-activity/m/robertfmurdock/testmints)
 
+Looking for TypeScript? The [JavaScript package](javascript/README.md) uses Vitest and Playwright.
+Run `./gradlew :javascript:check` for that suite or `./gradlew assemble check` for both languages.
+The first changed npm package after 0.0.x takes the shared TestMints version. Kotlin-only releases
+leave gaps on npm.
+
 Do your tests have a great personality but have bad breath? Just looking for a way to freshen up your tests after a big meal of refactoring?
 
 Testmints is here for you.

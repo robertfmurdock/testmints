@@ -1,0 +1,305 @@
+# Testmints
+
+> **Status: incubating and experimental. Do not integrate Testmints into a project at this time.**
+> Its API, behavior, artifact format, package availability, and release policy may change or be
+> withdrawn without compatibility guarantees.
+
+Testmints gives ordinary tests an explicit shape: **setup → exercise → verify → teardown**.
+It owns phase sequencing and locally acquired resource cleanup, while your test runner and assertion
+library remain yours.
+
+This is an early implementation of `@continuous-excellence/testmints-js`. It supports a
+runner-independent executor, Vitest and Playwright Test registration, and opt-in local phase
+streams. Task groups and additional runners are intentionally not available yet; cancellation
+guarantees remain runner-specific.
+
+A test can start with a single input. Here the encoded plus sign matters because an unescaped
+`+` in a query string becomes a space.
+
+```ts
+import { expect, test } from "vitest";
+import { mint } from "@continuous-excellence/testmints-js/vitest";
+
+test(
+	"a member lookup preserves the plus sign in an email address",
+	mint({
+		setup: () => "email=ada%2Breports%40example.test",
+		exercise: (query) => new URLSearchParams(query).get("email"),
+		verify: (email) => expect(email).toBe("ada+reports@example.test"),
+	}),
+);
+```
+
+The [Vitest examples](test/mint.test.ts) go from this lookup to opening a report. The
+[Playwright examples](test/playwright.primary.spec.ts) show how to download one. Both pair
+acquisition with cleanup in `scope.using()` so verification can still read the file, even
+though the function that opened it has returned.
+
+`mint` validates the complete definition when the test file is collected, while keeping Vitest's
+`test` or `it` call visible to test explorers and source scanners. When an explicit callback is
+clearer—for example, in a parameterized test—use `runMint(definition, context)` inside the Vitest
+callback instead.
+
+Both adapters offer `createMint({ shared })` for lazy preparation shared by a configured mint
+instance. Name configured functions for their purpose, such as `authenticatedMint` or
+`workspaceMint`. A support module that provides one configured function can export it as `mint`
+when the module path names its purpose. See [test templates](docs/template-design.md) for examples
+and lifecycle details.
+
+## Local phase artifacts with Vitest
+
+Enable the Node/Vitest reporting plugin in `vitest.config.ts`. Existing `mint` callbacks need no
+per-test configuration.
+
+```ts
+import { defineConfig } from "vitest/config";
+import { testmintsVitest } from "@continuous-excellence/testmints-js/vitest";
+
+export default defineConfig({
+	plugins: [testmintsVitest()],
+});
+```
+
+Each Vitest process writes a run directory under `.testmints/` (or the supplied `outputDir`). Each
+worker appends only to its own NDJSON file. The run manifest records whether reporting completed;
+reporting problems are visible but never turn a test pass into a failure or prevent cleanup.
+
+Inspect a completed run with the package command:
+
+```sh
+testmints inspect .testmints/run-…
+```
+
+```text
+a member can save their display name — FAILED [attempt …] [test …]
+  setup        41 ms  passed
+  exercise    184 ms  passed
+  verify        2 ms  failed — expected "Ada", received "Grace"
+  teardown     18 ms  passed
+```
+
+Playwright results appear with their attempts, including failures before a phase attachment
+was saved. Vitest and older recordings can supply results without attempt IDs. The inspector
+lists those separately by test ID, even when several results share a title.
+
+A complete run exits 0 when the runner reports success, even if an earlier attempt failed.
+Failed or incomplete runs exit 1. A timeout can leave incomplete artifacts even when a retry
+passes. For older runs without a final verdict, any recorded failure yields exit 1.
+
+The Vitest reporter records Testmints phase boundaries and does not inspect assertion libraries,
+capture arbitrary data, or promise cancellation beyond the runner signal passed to active phases.
+
+Resources acquired through `scope.using()` survive verification and are released in reverse order,
+including after a failed setup, exercise, or verification.
+
+```ts
+test(
+	"a member can save their display name",
+	mint({
+		setup: async ({ scope }) => ({
+			account: await scope.using(
+				"temporary account",
+				createAccount,
+				deleteAccount,
+			),
+			displayName: "Ada",
+		}),
+		exercise: ({ account, displayName }) =>
+			updateProfile(account.id, { displayName }),
+		verify: (profile, { displayName }) =>
+			expect(profile.displayName).toBe(displayName),
+	}),
+);
+```
+
+## Playwright Test
+
+Playwright support exposes the same four phases as native `test.step` entries and can write the
+same inspectable local artifacts. Playwright requires fixture names to be visibly destructured in
+the test callback; Testmints phases close over those runner-owned fixtures:
+
+```ts
+import { expect, test as base } from "@playwright/test";
+import { mint } from "@continuous-excellence/testmints-js/playwright";
+
+const test = base.extend<{ greeting: string }>({
+	greeting: async ({}, use) => use("Hello"),
+});
+test("a visitor sees a greeting", ({ page, greeting }) =>
+	mint({
+		setup: async () => {
+			await page.setContent(`<main>${greeting}</main>`);
+			return page.getByRole("main");
+		},
+		exercise: (main) => main.textContent(),
+		verify: (content) => expect(content).toBe(greeting),
+	}));
+```
+
+`mint` validates as the Playwright test begins. The implicit-return arrow keeps its promise visible
+to the runner. Playwright does not provide a public cancellation signal; Testmints therefore
+preserves its hard timeout and can only run cleanup when the runner returns control to the callback.
+If a phase never settles, a hard timeout or runner interruption can stop the worker before Testmints
+runs teardown or releases owned resources. The reporter marks those runs incomplete and preserves
+the runner outcome; `testmints inspect` shows the failure even when no phase stream was attached.
+
+Add the reporter to `playwright.config.ts` to aggregate attached phase streams under `.testmints`:
+
+```ts
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+	reporter: [
+		["list"],
+		["@continuous-excellence/testmints-js/playwright/reporter"],
+	],
+});
+```
+
+Try the [Playwright dashboard example](examples/activity/README.md) to compare request starts
+and board renders alongside saved phase durations.
+
+## Read saved runs from Node
+
+Use the same reader as `testmints inspect` in a standalone TypeScript script. Reading a directory
+doesn't start Vitest or Playwright.
+
+```ts
+import { readRun } from "@continuous-excellence/testmints-js/node";
+
+const run = await readRun(".testmints/run-…");
+for (const diagnostic of run.diagnostics) console.error(diagnostic);
+for (const attempt of run.attempts) {
+	const verify = attempt.phases.find((phase) => phase.phase === "verify");
+	console.log(
+		attempt.title,
+		attempt.attemptId,
+		attempt.status,
+		verify?.status,
+		verify?.durationMs,
+	);
+}
+```
+
+Each attempt includes its ordered events, completed or skipped phases, and explicitly matched
+runner results. Runner-only attempts have no phases or producer ID. Results without an attempt
+ID stay in `run.testResults`. A failed hook can therefore appear on the test even when its
+Testmints phases passed.
+
+Check both `run.failed` and `run.incomplete` to reproduce the inspector's exit decision.
+An unreadable or unsupported manifest rejects the call. Damaged event streams leave valid
+records available with diagnostics. An interrupted phase has no end record or measured duration.
+
+The [reader tests](test/read-run.test.ts) show how to find a verification time, identify a retry,
+and recognize an interrupted attempt. The [ranking example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/rank.mts)
+sorts passing attempts by verification time, fastest first. It refuses incomplete runs and
+excludes tests with an unattributed failure.
+
+### How often did tests start a server?
+
+Suppose your app has a dashboard where members download reports. To test a
+download in a browser, you start a local dashboard server during setup. Your
+test helper `launchDashboard` starts the server and returns an object with a
+`close()` method.
+
+With reporting enabled, `await scope.using("dashboard", launchDashboard, d => d.close())`
+records startup and shutdown separately. Use the `run` from `readRun` above to count
+successful launches per attempt and see how long each server took to stop.
+
+```ts
+if (run.incomplete) throw new Error("Resource counts may be incomplete");
+for (const attempt of run.attempts) {
+	const dashboards = attempt.resources.filter(
+		(resource) =>
+			resource.label === "dashboard" &&
+			resource.acquisition?.status === "passed",
+	);
+	console.log(attempt.title, attempt.attemptId, dashboards.length);
+	for (const { resourceId, acquisition, release } of dashboards) {
+		console.log(
+			resourceId,
+			acquisition?.durationMs,
+			release?.status,
+			release?.durationMs,
+		);
+	}
+}
+```
+
+Resource IDs are local to the attempt. Labels can repeat. Overlapping acquisitions
+can finish in either order, so their elapsed times can add up to more than setup.
+Follow `resource.start` and `resource.end` in `attempt.events` for execution order.
+Cleanup runs in reverse registration order. A failed acquisition has no release.
+A deferred callback has only a release. An unknown outcome has no duration, and
+missing shutdown evidence alone cannot establish a leak.
+
+Only attempt scopes report individual resources. See [shared preparation](docs/template-design.md#how-many-times-did-we-sign-in)
+to separate initializer time from each attempt’s wait. Resources created outside
+the scope are invisible. Older recordings still load with an empty resource
+list, so check that the recording version of Testmints supports resource events
+before interpreting an empty list as zero launches.
+
+**Labels are visible in saved reports.** Use stable names without credentials.
+Resource events omit callback arguments, return values and error details. Keep
+secrets out of test titles and thrown messages too, as phase and runner failures
+can include them.
+
+### Did setup get cheaper?
+
+A wait removed from setup saves time. A wait moved into exercise only looks like a saving if
+setup is all you compare. The [comparison example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/compare.mts)
+puts every phase beside the setup change. Copy it into your project and edit it to suit. Node 22.18
+and later can run it without compiling.
+
+```sh
+node compare.mts --before .testmints/run-… --after .testmints/run-…
+```
+
+It prints JSON, starting with what changed in the workload. Tests can be added, removed or
+impossible to compare. The rest are ranked by setup change, largest saving first. This test moved
+700 ms from setup to exercise.
+
+|          | `before.medianMs` | `after.medianMs` | `deltaMs` |
+| -------- | ----------------: | ---------------: | --------: |
+| Setup    |               800 |              100 |      -700 |
+| Exercise |                20 |              720 |       700 |
+| Total    |               825 |              825 |         0 |
+
+- **Matching** uses the full title, including the file, which must appear once in every run.
+  Tests that share a title are listed under `notCompared`, because nothing shows which is which.
+  Titles leave out the Vitest project name, so compare runs of the same projects. (Recordings made
+  before Testmints added the file to Vitest runner results omit it for plain and skipped tests.)
+- **Retries** are never compared. A test needs exactly one attempt, passing and timed, in every
+  run. Skips, failures, interrupted attempts and tests without phase timings are listed with their
+  outcomes.
+- **Incomplete runs** come first, with their diagnostics. A test missing from one is `unknown`,
+  because the recording may have stopped before reaching it.
+- **Elapsed time** is always `unknown`. `summedWork` adds up the phases of the compared tests.
+  When tests overlap, that sum can rise while the run finishes sooner. Time the runner's process
+  to find out how long someone waited.
+
+Repeat `--before` and `--after` to compare several runs by median and range. Changes are in
+milliseconds because a phase that started at zero has no meaningful percentage. The script sets
+no budget. The [comparison tests](test/compare.test.ts) show each of these cases.
+
+## Versions
+
+This package shares the [TestMints release version](https://github.com/robertfmurdock/testmints).
+The first changed package after 0.0.20 jumps to the root version. Pins and 0.0.x ranges
+will need an explicit update to cross that gap. Kotlin-only releases skip npm, so a missing
+version between two npm releases is normal.
+
+## Development
+
+From the checkout root, `./gradlew :javascript:check` provisions the pinned Node and npm versions and installs Chromium.
+For direct use here, run `npm ci` and `npx playwright install chromium` first.
+
+`npm run check` runs formatting/lint checks, type fixtures, and the test suite. Every test is both
+evidence for the library and an example of its intended use. Core-contract scenarios also use
+visible Vitest registration with `mint`, exercising lower-level bootstrap primitives within that
+same test shape.
+
+Contributors should begin with [the project philosophy](docs/project-philosophy.md). The
+[library direction log](docs/library-direction.md) captures longer-term design questions that are
+not current commitments. Maintainers can follow the [publishing guide](docs/publishing.md) for the
+shared release and retry procedure.

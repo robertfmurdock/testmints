@@ -11,6 +11,7 @@ dependencyResolutionManagement {
 rootProject.name = "testmints-root"
 
 includeBuild("libraries")
+includeBuild("javascript")
 includeBuild("plugins")
 includeBuild("plugins-test")
 includeBuild("convention-plugins")

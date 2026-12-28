@@ -1,0 +1,12 @@
+{
+  "prefix": "JMIN",
+  "exampleFile": "agents.d/context/WORK_CARD_EXAMPLE.md",
+  "fields": [
+    {
+      "name": "kind",
+      "section": "Kind",
+      "pattern": "(Delivery|Investigation)",
+      "missing": "Unclassified"
+    }
+  ]
+}

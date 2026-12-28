@@ -1,5 +1,11 @@
 name: Build
 on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Original master push run containing the verified npm artifact
+        required: true
+        type: string
   push:
     branches-ignore:
       - rebase-pull-request**
@@ -8,6 +14,9 @@ on:
       - '**'
 jobs:
   build-job:
+    if: github.event_name == 'push'
+    outputs:
+      stable: ${{ steps.candidate.outputs.stable }}
     name: "Build Linux"
     runs-on: ubuntu-latest
     concurrency:
@@ -23,6 +32,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Verify JavaScript import history
+        run: |
+          import=7c8a003c2a367d8bb5a14bdc8cd65f003dc60883
+          git merge-base --is-ancestor "$import" HEAD
+          test "$(git rev-parse "$import^2")" = 9708b4b745789b787693a07953bc218ef3063fd7
+          test "$(git rev-parse "$import:javascript")" = "$(git rev-parse "$import^2^{tree}")"
       - name: Set Up Git User
         run: |
           git config user.name "github-actions[bot]"
@@ -39,6 +54,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/master' }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: javascript/.node-version
+          cache: npm
+          cache-dependency-path: javascript/package-lock.json
+      - name: Install browser system dependencies
+        run: |
+          ./gradlew :javascript:npmInstall
+          javascript/node_modules/.bin/playwright install-deps chromium
       - name: Check Fingerprint 🔨
         continue-on-error: true
         run: |
@@ -71,6 +95,25 @@ jobs:
         with:
           name: ci-evidence
           path: build/dashboard/test-summary.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: javascript-ci-evidence
+          path: javascript/check-results/test-summary.json
+      - name: Verify stable npm candidate
+        id: candidate
+        if: github.ref == 'refs/heads/master' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')
+        run: |
+          ./gradlew :javascript:verifyRelease -Pversion="$TAGGER_VERSION"
+          echo "stable=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: steps.candidate.outputs.stable == 'true'
+        with:
+          name: npm-candidate
+          path: javascript/.release/*.tgz
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
       - name: Release 🙏
         run: |
           ./gradlew release \
@@ -102,3 +145,64 @@ jobs:
         if: ${{ github.ref == 'refs/heads/master' && always()}}
         run: |
           testspace $(find . -path *test-results* -name *.xml)
+
+  npm:
+    needs: build-job
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/master' && vars.JAVASCRIPT_PUBLISH == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (needs.build-job.result == 'success' && needs.build-job.outputs.stable == 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    concurrency:
+      group: npm-release-master
+      cancel-in-progress: false
+    env:
+      SOURCE_RUN: ${{ inputs.run_id || github.run_id }}
+    steps:
+      - name: Identify tested master push
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '
+            select(.event == "push" and .head_branch == "master" and .path == ".github/workflows/main.yml") | .head_sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-candidate
+          path: javascript/.release
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+      - name: Require the shared release tag on the tested commit
+        working-directory: javascript
+        run: |
+          git merge-base --is-ancestor HEAD origin/master
+          files=(.release/*.tgz)
+          [[ ${#files[@]} == 1 && ${files[0]} =~ -([0-9]+\.[0-9]+\.[0-9]+)\.tgz$ ]]
+          version=${BASH_REMATCH[1]}
+          test "$(git rev-parse "refs/tags/$version^{commit}")" = "$(git rev-parse HEAD)"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: javascript/.node-version
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Compare and deliver the verified tarball
+        working-directory: javascript
+        run: |
+          manager=$(node -p 'require("./package.json").packageManager')
+          npm install --global "$manager"
+          test "npm@$(npm --version)" = "$manager"
+          npm ci --ignore-scripts
+          node scripts/release.mjs .release/*.tgz --publish

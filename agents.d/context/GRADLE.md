@@ -16,7 +16,7 @@ intended scenarios. Distinguish executed tests from cached results, skipped
 tasks and targets unavailable on this host.
 
 Run `./gradlew check -q --console=plain` before handing off behavior, test or
-build changes. The [root check](../../build.gradle.kts) aggregates the four
+build changes. The [root check](../../build.gradle.kts) aggregates the five
 [included builds](../../settings.gradle.kts). Report failures and meaningful
 gaps. For research or documentation alone, check the relevant claims, examples
 and links. A full build is unnecessary unless the change affects its output.
@@ -37,6 +37,20 @@ and links. A full build is unnecessary unless the change affects its output.
   after checking external commitments.
 - For Kotlin or JS dependency updates follow the
   [override cleanup instructions](../../AGENTS.md#dependency-override-cleanup).
+
+## Dependency updates
+
+Run `./gradlew updateDependencies` to reproduce the [daily update job](../../.github/workflows/gradle-update.yml).
+It updates version catalogs and JavaScript development dependencies, refreshes
+`javascript/package-lock.json` and migrates Biome when its locked version changes.
+The [Node plugin](../../gradle/libs.versions.toml) follows normal plugin updates.
+[Node](../../javascript/.node-version) follows LTS releases within the selected
+major. npm follows stable releases within the major in
+[`packageManager`](../../javascript/package.json). Edit the corresponding pin
+to change majors. Kotlin/JS selects its own runtime.
+
+A fresh Gradle invocation then reads the updated catalogs to regenerate Kotlin's
+Yarn locks. Review the combined diff before merging the single update PR.
 
 ## Publication
 

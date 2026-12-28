@@ -1,0 +1,96 @@
+import com.github.gradle.node.npm.task.NpmTask
+import com.zegreatrob.tools.fingerprint.FingerprintTask
+import groovy.json.JsonSlurper
+
+plugins {
+    base
+    alias(libs.plugins.com.github.node.gradle.node)
+    alias(libs.plugins.com.zegreatrob.tools.fingerprint)
+}
+
+node {
+    download.set(true)
+    val manifest = JsonSlurper().parseText(file("package.json").readText()) as Map<*, *>
+    val packageManager = manifest["packageManager"] as String
+    val nodeVersion = file(".node-version").readText().trim()
+    val exactVersion = Regex("""\d+\.\d+\.\d+""")
+    require(nodeVersion.matches(exactVersion)) { "Expected an exact Node version in .node-version" }
+    require(packageManager.startsWith("npm@") && packageManager.substringAfter('@').matches(exactVersion)) {
+        "Expected an exact npm version in packageManager"
+    }
+    version.set(nodeVersion)
+    npmVersion.set(packageManager.removePrefix("npm@"))
+    npmInstallCommand.set("ci")
+}
+
+tasks.withType<NpmTask>().configureEach {
+    inputs.property("nodeVersion", node.version)
+    inputs.property("npmVersion", node.npmVersion)
+}
+
+tasks.register<NpmTask>("updateDependencies") {
+    group = "build setup"
+    description = "Updates Node, npm, development dependencies, the lockfile and Biome configuration."
+    args.set(listOf("run", "update:dependencies"))
+}
+
+val npmBuild = tasks.register<NpmTask>("npmBuild") {
+    dependsOn(tasks.npmInstall)
+    args.set(listOf("run", "build"))
+    inputs.files("package.json", "package-lock.json", "tsconfig.json", "tsconfig.build.json", "src")
+    outputs.dir("dist")
+    val dist = file("dist")
+    doFirst { dist.deleteRecursively() }
+}
+
+val chromium = tasks.register<NpmTask>("chromium") {
+    dependsOn(tasks.npmInstall)
+    args.set(listOf("exec", "--", "playwright", "install", "chromium"))
+}
+
+val npmCheck = tasks.register<NpmTask>("npmCheck") {
+    dependsOn(chromium)
+    args.set(listOf("run", "check"))
+    environment.put("TESTMINTS_REPORT", "true")
+    val results = file("check-results")
+    doFirst { results.deleteRecursively() }
+}
+
+val packageManifest = tasks.register<NpmTask>("packageManifest") {
+    dependsOn(npmBuild)
+    args.set(listOf("run", "release:manifest"))
+    outputs.file(layout.buildDirectory.file("contents.json"))
+    outputs.upToDateWhen { false }
+}
+
+tasks.named<FingerprintTask>("generateFingerprint") {
+    sources.from(packageManifest)
+}
+
+tasks.assemble { dependsOn(npmBuild) }
+tasks.check { dependsOn(npmCheck) }
+tasks.clean { delete("dist", "check-results", ".release", "node_modules") }
+
+val summarize = tasks.register<NpmTask>("summarize") {
+    args.set(listOf("run", "test:summary"))
+    val report = file("check-results/vitest-results.json")
+    onlyIf { report.isFile }
+}
+npmCheck.configure { finalizedBy(summarize) }
+
+val releaseVersion = providers.gradleProperty("version")
+val packRelease = tasks.register<NpmTask>("packRelease") {
+    dependsOn(npmBuild)
+    environment.put("RELEASE_VERSION", releaseVersion)
+    args.set(listOf("run", "release:stage"))
+    outputs.dir(".release")
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<NpmTask>("verifyRelease") {
+    inputs.files(packRelease)
+    environment.put("RELEASE_VERSION", releaseVersion)
+    args.set(releaseVersion.map { version ->
+        listOf("run", "release:verify", "--", ".release/continuous-excellence-testmints-js-$version.tgz")
+    })
+}
