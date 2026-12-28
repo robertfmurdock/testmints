@@ -1,13 +1,30 @@
+import { existsSync, realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
-import {
-	type RunAttempt,
-	readRun,
-	type SavedRun,
+import type {
+	RunAttempt,
+	SavedRun,
 } from "@continuous-excellence/testmints-js/node";
 
 type Outcome = RunAttempt["status"] | "retried" | "passed without timings";
 type Presence = Outcome | "absent" | "unknown" | "several tests";
-type Phase = RunAttempt["phases"][number];
+type Phase = Pick<
+	RunAttempt["phases"][number],
+	"phase" | "durationMs" | "status"
+>;
+
+// Only these observations from readRun decide which tests can be compared.
+export interface ComparisonRun {
+	manifest: Pick<SavedRun["manifest"], "runId">;
+	incomplete: boolean;
+	diagnostics: string[];
+	attempts: (Pick<RunAttempt, "title" | "testId" | "status"> & {
+		phases: Phase[];
+	})[];
+	testResults: Pick<
+		SavedRun["testResults"][number],
+		"title" | "testId" | "status"
+	>[];
+}
 
 interface RecordedTest {
 	title: string;
@@ -16,42 +33,60 @@ interface RecordedTest {
 }
 
 interface RecordedRun {
-	saved: SavedRun;
+	saved: ComparisonRun;
 	tests: RecordedTest[];
 }
 
-const { values } = parseArgs({
-	options: {
-		before: { type: "string", multiple: true },
-		after: { type: "string", multiple: true },
-	},
-});
-if (!values.before || !values.after)
-	throw new Error("Supply --before and --after run directories");
+// Earlier Node 22 versions do not expose import.meta.main.
+if (
+	import.meta.main ??
+	(process.argv[1] &&
+		process.argv[1] !== "-" &&
+		existsSync(process.argv[1]) &&
+		realpathSync(process.argv[1]) === import.meta.filename)
+) {
+	const { values } = parseArgs({
+		options: {
+			before: { type: "string", multiple: true },
+			after: { type: "string", multiple: true },
+		},
+	});
+	if (!values.before || !values.after)
+		throw new Error("Supply --before and --after run directories");
 
-const savedBefore = await Promise.all(values.before.map(readRun));
-const savedAfter = await Promise.all(values.after.map(readRun));
-const before = savedBefore.map(recordedRun);
-const after = savedAfter.map(recordedRun);
-const runs = [...before, ...after];
+	const { readRun } = await import("@continuous-excellence/testmints-js/node");
+	const savedBefore = await Promise.all(values.before.map(readRun));
+	const savedAfter = await Promise.all(values.after.map(readRun));
+	console.log(JSON.stringify(compare(savedBefore, savedAfter), null, 2));
+}
 
-const workload = compareWorkload();
-const ranking = workload.compared
-	.map(comparePhases)
-	.sort((a, b) => a.setup.deltaMs - b.setup.deltaMs);
-const { incompleteRuns, added, removed, notCompared } = workload;
-const report = {
-	workload: { incompleteRuns, added, removed, notCompared },
-	ranking,
-	summedWork: change(before.map(summedWork), after.map(summedWork)),
-	// Phase timings leave out runner startup, hooks and overlap between tests.
-	elapsed: "unknown",
-};
-console.log(JSON.stringify(report, null, 2));
+export function compare(
+	savedBefore: ComparisonRun[],
+	savedAfter: ComparisonRun[],
+) {
+	if (savedBefore.length === 0 || savedAfter.length === 0)
+		throw new Error("Supply at least one run on each side");
+	const before = savedBefore.map(recordedRun);
+	const after = savedAfter.map(recordedRun);
+
+	const workload = compareWorkload(before, after);
+	const total = (run: RecordedRun) => summedWork(run, workload.compared);
+	const ranking = workload.compared
+		.map((title) => comparePhases(title, before, after))
+		.sort((a, b) => a.setup.deltaMs - b.setup.deltaMs);
+	const { incompleteRuns, added, removed, notCompared } = workload;
+	return {
+		workload: { incompleteRuns, added, removed, notCompared },
+		ranking,
+		summedWork: change(before.map(total), after.map(total)),
+		// Phase timings leave out runner startup, hooks and overlap between tests.
+		elapsed: "unknown",
+	};
+}
 
 // Read each test once, however many attempts and results it left behind.
 
-function recordedRun(saved: SavedRun): RecordedRun {
+function recordedRun(saved: ComparisonRun): RecordedRun {
 	const titles = new Map<string, string>();
 	for (const { testId, title } of [...saved.attempts, ...saved.testResults])
 		if (!titles.has(testId)) titles.set(testId, title);
@@ -63,11 +98,13 @@ function recordedRun(saved: SavedRun): RecordedRun {
 	return { saved, tests };
 }
 
-function outcomeOf(saved: SavedRun, testId: string): Outcome {
+function outcomeOf(saved: ComparisonRun, testId: string): Outcome {
 	const attempts = saved.attempts.filter((a) => a.testId === testId);
 	const results = saved.testResults.filter((r) => r.testId === testId);
 	if (results.some((r) => r.status === "failed")) return "failed";
-	const lastCompleted = attempts.findLast((a) => a.status !== "incomplete");
+	const lastCompleted = attempts
+		.filter((a) => a.status !== "incomplete")
+		.at(-1);
 	if (lastCompleted?.status === "failed") return "failed";
 	if (results.some((r) => r.status === "skipped")) return "skipped";
 	if (attempts.length > 1) return lastCompleted ? "retried" : "incomplete";
@@ -85,7 +122,8 @@ function outcomeOf(saved: SavedRun, testId: string): Outcome {
 
 // Decide which tests did the same job in every run.
 
-function compareWorkload() {
+function compareWorkload(before: RecordedRun[], after: RecordedRun[]) {
+	const runs = [...before, ...after];
 	const added: string[] = [];
 	const removed: string[] = [];
 	const notCompared: object[] = [];
@@ -157,7 +195,11 @@ function testsNamed(run: RecordedRun, title: string) {
 // Known limit: phase and total summaries take medians independently across repeated runs,
 // so displayed phase medians need not add up to the reported total median. Deriving one from
 // the other or showing per-run phase sums would remove this.
-function comparePhases(title: string) {
+function comparePhases(
+	title: string,
+	before: RecordedRun[],
+	after: RecordedRun[],
+) {
 	const changeIn = (measure: Phase["phase"] | "total") => {
 		const samples = (side: RecordedRun[]) =>
 			side
@@ -175,10 +217,10 @@ function comparePhases(title: string) {
 	};
 }
 
-function summedWork(run: RecordedRun) {
+function summedWork(run: RecordedRun, compared: string[]) {
 	return sum(
 		run.tests
-			.filter((test) => workload.compared.includes(test.title))
+			.filter((test) => compared.includes(test.title))
 			.map((test) => durationMs(test, "total")),
 	);
 }
@@ -198,7 +240,7 @@ function change(beforeSamples: number[], afterSamples: number[]) {
 }
 
 function summarize(samples: number[]) {
-	const sorted = samples.toSorted((a, b) => a - b);
+	const sorted = [...samples].sort((a, b) => a - b);
 	// An even number of samples has two in the middle. Average them.
 	const lower = Math.floor((sorted.length - 1) / 2);
 	const upper = Math.floor(sorted.length / 2);

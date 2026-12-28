@@ -361,6 +361,12 @@ class PluginFunctionalTest {
         settingsFile.writeText(
             """
                 rootProject.name = "testmints-functional-test"
+                // These checks observe console output from this invocation.
+                gradle.beforeProject { project ->
+                    project.tasks.withType(org.gradle.api.tasks.testing.AbstractTestTask).configureEach {
+                        outputs.upToDateWhen { false }
+                    }
+                }
                 includeBuild("${System.getenv("ROOT_DIR")}/../plugins")
                 includeBuild("${System.getenv("ROOT_DIR")}/../libraries")
                 """.trimIndent()
@@ -372,8 +378,7 @@ class PluginFunctionalTest {
             "--info",
             "--configuration-cache",
             "--no-watch-fs",
-            "-P",
-            "org.gradle.caching=true",
+            "--build-cache",
             "-P",
             "org.gradle.kotlin.dsl.allWarningsAsErrors=true",
             "-Pversion=$releaseVersion"

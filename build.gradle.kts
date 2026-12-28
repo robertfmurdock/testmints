@@ -175,9 +175,19 @@ tasks {
     }
 }
 
-val publicationFixture = tasks.register<Sync>("prepareActionPublication") {
-    from("plugins-test/publication")
-    from(".") {
+abstract class StageActionPublication : Exec() {
+    @get:OutputFile
+    abstract val repositoryArchive: RegularFileProperty
+
+    @get:Inject
+    abstract val fileOperations: FileSystemOperations
+}
+
+val stageActionPublication = tasks.register<StageActionPublication>("stageActionPublication") {
+    val scripts = fileTree("plugins-test/publication") {
+        include("settings.gradle", "local.gradle", "stage.sh")
+    }
+    val sources = fileTree(".") {
         include("gradle.properties", "gradle/vcu-exclusions.txt")
         listOf("convention-plugins", "libraries", "plugins").forEach {
             include(
@@ -190,26 +200,44 @@ val publicationFixture = tasks.register<Sync>("prepareActionPublication") {
             )
         }
     }
-    into(layout.buildDirectory.dir("action-publication"))
+    val javaHome = System.getProperty("java.home")
+    inputs.files(scripts, sources, "gradlew", "gradle/wrapper")
+    inputs.property("javaHome", javaHome)
+    inputs.property("javaVersion", System.getProperty("java.runtime.version"))
+    repositoryArchive.set(layout.buildDirectory.file("action-repository.zip"))
+
+    // Start both publications in a private workspace with no old artifacts.
+    val workspace = temporaryDir
+    val operations = fileOperations
+    doFirst {
+        operations.sync {
+            from(sources, scripts)
+            into(workspace)
+        }
+    }
+    environment("JAVA_HOME", javaHome)
+    workingDir(workspace)
+    commandLine("bash", "stage.sh", rootDir.resolve("gradlew"), repositoryArchive.get().asFile)
 }
 
-val stageActionPublication = tasks.register<Exec>("stageActionPublication") {
-    environment("JAVA_HOME", System.getProperty("java.home"))
-    workingDir(publicationFixture.map { it.destinationDir })
-    dependsOn(publicationFixture)
-    commandLine("bash", "stage.sh", rootDir.resolve("gradlew"))
+val publicationFixture = tasks.register<Sync>("prepareActionPublication") {
+    from(zipTree(stageActionPublication.flatMap { it.repositoryArchive }))
+    from("plugins-test/publication") { include("consumer/**", "consume.sh", "metadata.py") }
+    into(layout.buildDirectory.dir("action-publication"))
+    // Remove extra files too, even if the archive and previous outputs are unchanged.
+    outputs.upToDateWhen { false }
 }
 
 val checkActionMetadata = tasks.register<Exec>("checkActionMetadata") {
     group = "verification"
-    dependsOn(stageActionPublication)
+    dependsOn(publicationFixture)
     workingDir(publicationFixture.map { it.destinationDir })
     commandLine("python3", "metadata.py")
 }
 
 val checkActionConsumer = tasks.register<Exec>("checkActionConsumer") {
     group = "verification"
-    dependsOn(stageActionPublication)
+    dependsOn(publicationFixture)
     environment("JAVA_HOME", System.getProperty("java.home"))
     workingDir(publicationFixture.map { it.destinationDir })
     commandLine("bash", "consume.sh", rootDir.resolve("gradlew"))

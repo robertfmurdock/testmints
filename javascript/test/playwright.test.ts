@@ -93,7 +93,7 @@ test(
 );
 
 test(
-	"a replacement Playwright worker prepares fresh markup on retry and shares it with the next test",
+	"on retry the new Playwright worker starts its own event sequence and shares fresh markup with the next test",
 	mint({
 		setup: async ({ scope }) => ({
 			directory: await temporaryDirectory(scope, "shared markup"),
@@ -128,9 +128,33 @@ test(
 			expect(replacement.producerId).not.toBe(original.producerId);
 			expect(replacement.preparationId).not.toBe(original.preparationId);
 			expectReuse(attempt("Settings"), replacement);
+
+			await expectContinuousWorkerSequences(
+				directory,
+				original.producerId,
+				replacement.producerId,
+			);
 		},
 	}),
 );
+
+async function expectContinuousWorkerSequences(
+	directory: string,
+	original: string,
+	replacement: string,
+) {
+	const { manifest, events } = await recordingIn(directory);
+	expect(manifest.status).toBe("complete");
+	const workers = new Set(events.map((event) => event.producerId));
+	expect(workers).toEqual(new Set([original, replacement]));
+	for (const producer of workers) {
+		const stream = events.filter((event) => event.producerId === producer);
+		const tests = new Set(stream.map((event) => event.testId));
+		expect(tests.size).toBe(2);
+		const sequence = stream.map((event) => event.seq);
+		expect(sequence, producer).toEqual(stream.map((_, index) => index));
+	}
+}
 
 function recordedAttempt(run: SavedRun, scenario: JSONReportSpec, retry = 0) {
 	const result = scenario.tests[0]?.results[retry];
@@ -157,34 +181,6 @@ function nativeScenario(report: JSONReport, title: string) {
 	assert.isDefined(scenario, `Missing Playwright scenario: ${title}`);
 	return scenario;
 }
-
-test(
-	"a Playwright retry starts a new worker sequence that continues into the next test",
-	mint({
-		setup: async ({ scope }) => ({
-			directory: await temporaryDirectory(scope, "worker events"),
-			pages: [
-				{ title: "Home", setup: "passes" },
-				{ title: "Profile", setup: "fails once" },
-				{ title: "Settings", setup: "passes" },
-			] satisfies MarkupTest[],
-		}),
-		exercise: ({ directory, pages }) => runSharedMarkupSuite(directory, pages),
-		verify: async (_, { directory }) => {
-			const { manifest, events } = await recordingIn(directory);
-			expect(manifest.status).toBe("complete");
-			const workers = new Set(events.map((event) => event.producerId));
-			expect(workers.size).toBe(2);
-			for (const producer of workers) {
-				const stream = events.filter((event) => event.producerId === producer);
-				const tests = new Set(stream.map((event) => event.testId));
-				expect(tests.size).toBe(2);
-				const sequence = stream.map((event) => event.seq);
-				expect(sequence, producer).toEqual(stream.map((_, index) => index));
-			}
-		},
-	}),
-);
 
 test(
 	"Playwright shows the assertion failure on the verify step and still completes teardown",

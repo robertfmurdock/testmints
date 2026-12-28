@@ -9,3 +9,4 @@ publish -Pversion=1.4 \
     :libraries:{action,action-async,action-annotation}:publish{KotlinMultiplatform,Jvm,Js}PublicationToFixtureRepository \
     :libraries:testmints-bom:publishBomPublicationToFixtureRepository "${processor[@]}" "$plugin"
 publish -Pversion=1.6 "${processor[@]}" "$plugin"
+"$JAVA_HOME/bin/jar" --create --file "$2" --no-manifest --no-compress repository

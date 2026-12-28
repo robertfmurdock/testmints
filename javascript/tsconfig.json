@@ -8,7 +8,8 @@
 		"exactOptionalPropertyTypes": true,
 		"verbatimModuleSyntax": true,
 		"skipLibCheck": true,
-		"types": ["node"]
+		"types": ["node"],
+		"paths": { "@continuous-excellence/testmints-js/node": ["./src/node.ts"] }
 	},
 	"include": ["src/**/*.ts", "test/**/*.ts", "examples/activity/**/*.ts"],
 	"exclude": ["dist"]

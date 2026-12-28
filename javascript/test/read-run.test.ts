@@ -10,6 +10,7 @@ import {
 	playwrightRetry,
 	producerEvents,
 	recordVitestRun,
+	runnerResults,
 } from "./saved-runs.js";
 
 test(
@@ -148,6 +149,87 @@ test(
 		},
 	}),
 	15_000,
+);
+
+test(
+	"a later pass leaves the earlier runner failure visible for the same test",
+	mint({
+		setup: async ({ scope }) => {
+			const { directory } = await recordMemberReport(scope);
+			const [pass] = await runnerResults(directory);
+			assert.isDefined(pass);
+			const failure = { ...pass, status: "failed" as const };
+			await writeFile(
+				resolve(directory, "events", "runner.ndjson"),
+				[failure, pass].map((result) => JSON.stringify(result)).join("\n"),
+			);
+			return { directory, testId: pass.testId };
+		},
+		exercise: ({ directory }) => readRun(directory),
+		verify: ({ testResults }, { testId }) => {
+			expect(testResults).toMatchObject([
+				{ testId, status: "failed" },
+				{ testId, status: "passed" },
+			]);
+		},
+	}),
+);
+
+test(
+	"an interrupted retry leaves the completed attempt and the unfinished retry in order",
+	mint({
+		setup: async ({ scope }) => {
+			const { directory, path, events } = await recordMemberReport(scope);
+			const start = events[0];
+			const end = events.at(-1);
+			if (start?.kind !== "attempt.start" || end?.kind !== "attempt.end")
+				throw new Error("Expected a completed attempt");
+			const retry = { ...start, attemptId: "retry", seq: end.seq + 1 };
+			await writeEvents(path, [...events, retry]);
+			return { directory, start, retry };
+		},
+		exercise: ({ directory }) => readRun(directory),
+		verify: ({ attempts, incomplete }, { start, retry }) => {
+			expect(attempts).toMatchObject([
+				{ testId: start.testId, attemptId: start.attemptId, status: "passed" },
+				{
+					testId: start.testId,
+					attemptId: retry.attemptId,
+					status: "incomplete",
+				},
+			]);
+			expect(incomplete).toBe(true);
+		},
+	}),
+);
+
+test(
+	"two verification endings keep both durations so a comparison can reject the duplicate",
+	mint({
+		setup: async ({ scope }) => {
+			const { directory, path, events, verification } =
+				await recordMemberReport(scope);
+			const second = {
+				...verification,
+				durationMs: verification.durationMs + 10,
+			};
+			events.splice(events.indexOf(verification) + 1, 0, second);
+			await writeEvents(
+				path,
+				events.map((event, seq) => ({ ...event, seq })),
+			);
+			return { directory, verification, second };
+		},
+		exercise: ({ directory }) => readRun(directory),
+		verify: ({ attempts }, { verification, second }) => {
+			const report = onlyAttempt(attempts);
+			expect(
+				report.phases
+					.filter((p) => p.phase === "verify")
+					.map((p) => p.durationMs),
+			).toEqual([verification.durationMs, second.durationMs]);
+		},
+	}),
 );
 
 test(
