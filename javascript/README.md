@@ -291,7 +291,7 @@ version between two npm releases is normal.
 
 ## Development
 
-From the checkout root, `./gradlew :javascript:check` provisions Node 24, npm and Chromium.
+From the checkout root, `./gradlew :javascript:check` provisions the pinned Node and npm versions and installs Chromium.
 For direct use here, run `npm ci` and `npx playwright install chromium` first.
 
 `npm run check` runs formatting/lint checks, type fixtures, and the test suite. Every test is both

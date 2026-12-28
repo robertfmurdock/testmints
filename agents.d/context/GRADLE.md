@@ -43,6 +43,12 @@ and links. A full build is unnecessary unless the change affects its output.
 Run `./gradlew updateDependencies` to reproduce the [daily update job](../../.github/workflows/gradle-update.yml).
 It updates version catalogs and JavaScript development dependencies, refreshes
 `javascript/package-lock.json` and migrates Biome when its locked version changes.
+The [Node plugin](../../gradle/libs.versions.toml) follows normal plugin updates.
+[Node](../../javascript/.node-version) follows LTS releases within the selected
+major. npm follows stable releases within the major in
+[`packageManager`](../../javascript/package.json). Edit the corresponding pin
+to change majors. Kotlin/JS selects its own runtime.
+
 A fresh Gradle invocation then reads the updated catalogs to regenerate Kotlin's
 Yarn locks. Review the combined diff before merging the single update PR.
 
