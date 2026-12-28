@@ -72,7 +72,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.12",
-		"@continuous-excellence/work-cards": "5.28.0",
+		"@continuous-excellence/work-cards": "5.29.0",
 		"@playwright/test": "^1.66.1",
 		"@types/node": "^26.6.12",
 		"tar-stream": "^3.3.0",

@@ -191,8 +191,21 @@ under its existing name. Publish to npm only when the package changes.
   for stopped runners are unchanged. Root `check` passed locally, including
   all 173 JavaScript tests.
 
+- 2026-12-28 — Disabled the sibling's Update npm dependencies and Check
+  and publish workflows on GitHub. Verified both were disabled manually,
+  no active runs or open PRs remained, and Dependabot was unchanged.
+  Refreshed the private mirror and merged sibling main
+  [1fe2d914](https://github.com/robertfmurdock/testmints-js/commit/1fe2d91476d095c2010cc42f431b9621d6270a57)
+  under javascript/ without fetching tags. Resolved both manifest conflicts
+  by taking Work Cards 5.29.0 and retaining the removal of standalone Tagger.
+  `./gradlew check :javascript:generateFingerprint` passed with 1,060 Kotlin
+  and 173 JS tests reported. The JS fingerprint stayed at `83e04919a58a`
+  (prefix). Confirmed installed Work Cards 5.29.0 could explain JMIN-6.
+
 ## Outcome
 
-Local integration verified on `mint-28-integration`. Follow the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
-after CI review. No public tag or registry upload. Keep this card active
+Sibling release and dependency automation are disabled. After CI review,
+merge `mint-28-integration` with ancestry intact and verify both sibling
+commits on master. Continue the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
+with npm trusted publishing. No public tag or registry upload. Keep this card active
 through the first verified release and sibling retirement.
