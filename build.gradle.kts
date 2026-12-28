@@ -55,6 +55,11 @@ dependencies {
 
 dashboardTestSummary {
     includedCounts.from(dashboardBuildTestCounts)
+    val javascript = gradle.includedBuild("javascript")
+    reports.from(
+        files(javascript.projectDir.resolve("check-results/vitest.junit.xml"))
+            .builtBy(javascript.task(":npmCheck")),
+    )
 }
 
 tagger {
