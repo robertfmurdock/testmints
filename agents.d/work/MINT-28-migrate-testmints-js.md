@@ -152,6 +152,21 @@ under its existing name. Publish to npm only when the package changes.
   Root `check -q --console=plain` passed with 1,060 Kotlin and 173 JS
   tests reported locally. The scheduled PR job requires master.
 
+- 2026-12-28 — Moved the remaining npm delivery decisions out of the
+  workflow into [release.mjs](../../javascript/scripts/release.mjs).
+  The workflow still owns the tested SHA, tag, permissions and artifact.
+  The default command only compares. The explicit publish path shares
+  verification with retries and never loops over the upload.
+- `./gradlew check :javascript:verifyRelease -Pversion=12.8.5` passed.
+  The read-only comparison with 0.0.20 found README.md and package.json.
+  In isolated npm simulations, unchanged contents skipped, rollback and
+  conflict failed, and HTTP 503 blocked the initial upload. Review caught
+  lost tolerance of transient post-upload reads. Retested with HTTP 503
+  immediately after acceptance and verified the retry read the registry
+  without a second upload. A separate lost-response rehearsal confirmed
+  identical bytes and a single upload across two invocations. No live
+  publication was attempted.
+
 ## Outcome
 
 Local integration verified on `mint-28-integration`. Follow the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)

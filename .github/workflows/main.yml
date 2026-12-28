@@ -205,17 +205,4 @@ jobs:
           npm install --global "$manager"
           test "npm@$(npm --version)" = "$manager"
           npm ci --ignore-scripts
-          package=@continuous-excellence/testmints-js
-          decision=$(node scripts/compare-release.mjs "$package" .release/*.tgz)
-          if [[ "$decision" == publish=false ]]; then exit 0; fi
-          test "$decision" = publish=true
-          npm publish .release/*.tgz --access public --provenance --ignore-scripts
-          for attempt in {1..30}; do
-            if [[ "$(npm view "$package" version --prefer-online)" == "$RELEASE_VERSION" ]]; then
-              result=$(node scripts/compare-release.mjs "$package" .release/*.tgz)
-              test "$result" = publish=false
-              exit 0
-            fi
-            sleep 5
-          done
-          exit 1
+          node scripts/release.mjs .release/*.tgz --publish

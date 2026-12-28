@@ -11,8 +11,13 @@ Run these commands at the repository root to rehearse without publishing.
 ./gradlew assemble check -Pversion=12.8.5
 ./gradlew :javascript:verifyRelease -Pversion=12.8.5
 cd javascript
-RELEASE_VERSION=12.8.5 node scripts/compare-release.mjs @continuous-excellence/testmints-js .release/*.tgz
+RELEASE_VERSION=12.8.5 node scripts/release.mjs .release/*.tgz
 ```
+
+The [release script](../scripts/release.mjs) prints `publish=true` or
+`publish=false` during rehearsal. Only the gated npm job passes `--publish`.
+It retries registry reads while the new version becomes visible. It checks
+the published contents again before reporting success.
 
 The aggregate fingerprint includes a sorted list of packed paths, executable bits
 and SHA-256 digests. The final comparison reads npm latest once and downloads that

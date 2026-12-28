@@ -7,6 +7,7 @@ import tar from "tar-stream";
 
 const decompress = promisify(gunzip);
 
+export const packageName = "@continuous-excellence/testmints-js";
 const tarBlockSize = 512;
 
 export async function packageContents(path, expectedVersion) {
@@ -47,7 +48,7 @@ export async function packageContents(path, expectedVersion) {
 			const manifest = JSON.parse(contentsToCompare.toString("utf8"));
 			if (
 				manifest?.version !== expectedVersion ||
-				manifest.name !== "@continuous-excellence/testmints-js"
+				manifest.name !== packageName
 			) {
 				throw new Error("Unexpected package name or version");
 			}
