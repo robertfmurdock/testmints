@@ -4,17 +4,12 @@
 > Its API, behavior, artifact format, package availability, and release policy may change or be
 > withdrawn without compatibility guarantees.
 
-Testmints gives ordinary tests an explicit shape: **setup → exercise → verify → teardown**.
-It owns phase sequencing and locally acquired resource cleanup, while your test runner and assertion
-library remain yours.
+In [Kotlin, JavaScript and TypeScript](https://github.com/robertfmurdock/testmints#readme),
+TestMints lets you follow an input from setup to verification.
 
-This is an early implementation of `@continuous-excellence/testmints-js`. It supports a
-runner-independent executor, Vitest and Playwright Test registration, and opt-in local phase
-streams. Task groups and additional runners are intentionally not available yet; cancellation
-guarantees remain runner-specific.
-
-A test can start with a single input. Here the encoded plus sign matters because an unescaped
-`+` in a query string becomes a space.
+Here a member needs the lookup to preserve the `+` in their email address.
+Try replacing `%2B` in `setup` with a literal `+`. The query parser in `exercise`
+will turn it into a space, and `verify` will show you the wrong address.
 
 ```ts
 import { expect, test } from "vitest";
@@ -30,10 +25,16 @@ test(
 );
 ```
 
-The [Vitest examples](test/mint.test.ts) go from this lookup to opening a report. The
-[Playwright examples](test/playwright.primary.spec.ts) show how to download one. Both pair
-acquisition with cleanup in `scope.using()` so verification can still read the file, even
-though the function that opened it has returned.
+The [Vitest examples](https://github.com/robertfmurdock/testmints/blob/master/javascript/test/mint.test.ts)
+go from this lookup to opening a report. The
+[Playwright examples](https://github.com/robertfmurdock/testmints/blob/master/javascript/test/playwright.primary.spec.ts)
+show how to download one.
+Both use `scope.using()` to keep the file readable through verification.
+[Who cleans up if setup fails?](https://github.com/robertfmurdock/testmints#automatic-context-cleanup)
+
+The npm package `@continuous-excellence/testmints-js` supplies a runner-independent executor,
+Vitest and Playwright Test adapters, and opt-in local phase streams. Keep your usual assertions.
+Cancellation depends on the runner. Task groups and other adapters are unavailable.
 
 `mint` validates the complete definition when the test file is collected, while keeping Vitest's
 `test` or `it` call visible to test explorers and source scanners. When an explicit callback is
@@ -43,7 +44,7 @@ callback instead.
 Both adapters offer `createMint({ shared })` for lazy preparation shared by a configured mint
 instance. Name configured functions for their purpose, such as `authenticatedMint` or
 `workspaceMint`. A support module that provides one configured function can export it as `mint`
-when the module path names its purpose. See [test templates](docs/template-design.md) for examples
+when the module path names its purpose. See [test templates](https://github.com/robertfmurdock/testmints/blob/master/javascript/docs/template-design.md) for examples
 and lifecycle details.
 
 ## Local phase artifacts with Vitest
@@ -156,7 +157,7 @@ export default defineConfig({
 });
 ```
 
-Try the [Playwright dashboard example](examples/activity/README.md) to compare request starts
+Try the [Playwright dashboard example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/activity/README.md) to compare request starts
 and board renders alongside saved phase durations.
 
 ## Read saved runs from Node
@@ -190,7 +191,7 @@ Check both `run.failed` and `run.incomplete` to reproduce the inspector's exit d
 An unreadable or unsupported manifest rejects the call. Damaged event streams leave valid
 records available with diagnostics. An interrupted phase has no end record or measured duration.
 
-The [reader tests](test/read-run.test.ts) show how to find a verification time, identify a retry,
+The [reader tests](https://github.com/robertfmurdock/testmints/blob/master/javascript/test/read-run.test.ts) show how to find a verification time, identify a retry,
 and recognize an interrupted attempt. The [ranking example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/rank.mts)
 sorts passing attempts by verification time, fastest first. It refuses incomplete runs and
 excludes tests with an unattributed failure.
@@ -233,7 +234,7 @@ Cleanup runs in reverse registration order. A failed acquisition has no release.
 A deferred callback has only a release. An unknown outcome has no duration, and
 missing shutdown evidence alone cannot establish a leak.
 
-Only attempt scopes report individual resources. See [shared preparation](docs/template-design.md#how-many-times-did-we-sign-in)
+Only attempt scopes report individual resources. See [shared preparation](https://github.com/robertfmurdock/testmints/blob/master/javascript/docs/template-design.md#how-many-times-did-we-sign-in)
 to separate initializer time from each attempt’s wait. Resources created outside
 the scope are invisible. Older recordings still load with an empty resource
 list, so check that the recording version of Testmints supports resource events
@@ -246,8 +247,7 @@ can include them.
 
 ### Did setup get cheaper?
 
-A wait removed from setup saves time. A wait moved into exercise only looks like a saving if
-setup is all you compare. The [comparison example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/compare.mts)
+The [comparison example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/compare.mts)
 puts every phase beside the setup change. Copy it into your project and edit it to suit. Node 22.18
 and later can run it without compiling.
 
@@ -256,14 +256,12 @@ node compare.mts --before .testmints/run-… --after .testmints/run-…
 ```
 
 It prints JSON, starting with what changed in the workload. Tests can be added, removed or
-impossible to compare. The rest are ranked by setup change, largest saving first. This test moved
-700 ms from setup to exercise.
+impossible to compare. The rest are ranked by setup change, largest saving first.
 
-|          | `before.medianMs` | `after.medianMs` | `deltaMs` |
-| -------- | ----------------: | ---------------: | --------: |
-| Setup    |               800 |              100 |      -700 |
-| Exercise |                20 |              720 |       700 |
-| Total    |               825 |              825 |         0 |
+Check `total.deltaMs` before celebrating. In the [Gradle board example](https://github.com/robertfmurdock/testmints/blob/master/plugins/mint-logs-plugin/README.md#where-did-the-wait-go),
+the wait just moved. In the [Vitest comparison tests](https://github.com/robertfmurdock/testmints/blob/master/javascript/test/compare.test.ts),
+refreshing the build status saves 700 ms in setup but costs an extra 900 ms in exercise.
+The test now takes 200 ms longer across its phases.
 
 - **Matching** uses the full title, including the file, which must appear once in every run.
   Tests that share a title are listed under `notCompared`, because nothing shows which is which.
@@ -280,7 +278,7 @@ impossible to compare. The rest are ranked by setup change, largest saving first
 
 Repeat `--before` and `--after` to compare several runs by median and range. Changes are in
 milliseconds because a phase that started at zero has no meaningful percentage. The script sets
-no budget. The [comparison tests](test/compare.test.ts) show each of these cases.
+no budget.
 
 ## Versions
 
@@ -294,12 +292,10 @@ version between two npm releases is normal.
 From the checkout root, `./gradlew :javascript:check` provisions the pinned Node and npm versions and installs Chromium.
 For direct use here, run `npm ci` and `npx playwright install chromium` first.
 
-`npm run check` runs formatting/lint checks, type fixtures, and the test suite. Every test is both
-evidence for the library and an example of its intended use. Core-contract scenarios also use
-visible Vitest registration with `mint`, exercising lower-level bootstrap primitives within that
-same test shape.
+`npm run check` runs formatting/lint checks, type fixtures, and the test suite.
 
-Contributors should begin with [the project philosophy](docs/project-philosophy.md). The
-[library direction log](docs/library-direction.md) captures longer-term design questions that are
-not current commitments. Maintainers can follow the [publishing guide](docs/publishing.md) for the
+Start with the [shared testing guide](https://github.com/robertfmurdock/testmints/blob/master/agents.d/context/TESTING.md)
+and [package conventions](https://github.com/robertfmurdock/testmints/blob/master/javascript/docs/project-philosophy.md). The
+[library direction log](https://github.com/robertfmurdock/testmints/blob/master/javascript/docs/library-direction.md) captures longer-term design questions that are
+not current commitments. Maintainers can follow the [publishing guide](https://github.com/robertfmurdock/testmints/blob/master/javascript/docs/publishing.md) for the
 shared release and retry procedure.

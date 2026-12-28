@@ -64,3 +64,15 @@ After [a review of TestMints across its history](../two-times-three.md), RoB res
 > 1. i think thats true - just because i think even experiments ought to be tested doesnt mean that theyre not experiments. testmints itself is a theory and attempt to exercise modeling in an area that is typically ignored for such things. 2. i see complexity thet solves a problem in an ongoing way as justified and ignorable going forward for the most part. one shouldnt need to look under the hood for a stable api very often, you should just trust it works... but when you do need to look, its good for it to be selfdescribing. that said its an open source project developed while i also had a full time job so there were limits on time to spend grooming it. 3. yes, reserving space for unexpected or innovating semantics is creatively important to me, because i know how hard it is to successfully communicate enough in a technical space, and its very easy for a system intended to empower to feel like chains. 4. most of my usability feedback is grounded in my own experience-ive been both people. 5. this is an explicit expression of my values tbh: i trust that a process consistently followed is *also* evidence that a system works. think of it like writing a compiler by hand, then usuing the compiler to make new builds of the compiler. i prove the component is trustworthy today, then refactor to use the best or most expressive tool at hand that is proven. the goal of testing is *not* to stop a malicious programmer from injecting fault-no amount of testing can protect from that. its to communicate and reinforce which features of the system are valuable. 6. might be good to bring some of thst back, even artificially. 7. judgement and good practices are deeply related. a constitution only works with a people who engage with it correctly - practices are the same. they need to reinforce each other in both directions to be effective
 
 I read the compiler analogy as a reason to consider how trust was established before judging a self-hosted test in isolation. The [feature documentation note](feature-documentation.md) discusses what an example preserves. The [shared skill](../../../skills/testmints/SKILL.md#what-can-you-already-trust) now asks what a trusted helper can show when a promise changes. The [local testing guide](../../../agents.d/context/TESTING.md#choose-an-observation-that-survives-the-mistake) applies this to testing TestMints with itself.
+
+## 2026-12-28 — One review standard for TestMints
+
+After consolidating the testing guides, we discussed whether the
+[JavaScript suite review standard](../../../javascript/docs/rob-log.md#2026-12-23--the-bar-and-who-decides)
+should stay local.
+
+> i think we should promote that standards to testmints as a whole
+
+The [shared testing guide](../../../agents.d/context/TESTING.md#the-bar-is-9-out-of-10)
+now applies the same 9/10 standard for readability and communicating the
+feature to every TestMints suite. New or reworked suites get a fresh reader.

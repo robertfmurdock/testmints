@@ -1,13 +1,12 @@
 # RoB’s words on Testmints for TypeScript
 
 Dated excerpts from working conversations, in RoB’s original wording. The surrounding text gives
-the question under discussion and what changed. The [project philosophy](project-philosophy.md)
-holds the current guidance. Keep earlier entries when an idea changes and append the new direction
-with its context.
+the question under discussion and what changed. See the [shared testing guide](../../agents.d/context/TESTING.md)
+and [package conventions](project-philosophy.md) for current guidance.
+Keep earlier entries when an idea changes and append the new direction with its context.
 
-The Kotlin repository keeps an
-[earlier log](https://github.com/robertfmurdock/testmints/blob/master/docs/design/testmints-skill/rob-log.md)
-about testing and the shared skill.
+The [shared skill log](../../docs/design/testmints-skill/rob-log.md) records
+decisions about testing across languages.
 
 ## 2026-12-23 — Can the tests explain the feature?
 
@@ -27,7 +26,7 @@ that the report ranks tests by setup saved.
 > i want to get them to 9
 
 The names now state what the report does, and the first example shows the real command-line flags.
-See [reviewing tests as documentation](project-philosophy.md#review-tests-as-documentation).
+See [reviewing tests as documentation](../../agents.d/context/TESTING.md#review-the-final-suite-twice).
 RoB later [made 9 the bar](#2026-12-23--the-bar-and-who-decides) for the repository.
 
 ## 2026-12-23 — Tests in the weeds
@@ -39,7 +38,7 @@ showcase for writing tests with Testmints.
 
 The suite was reordered to go from everyday questions to unusual ones. Each example now carries
 its deciding facts from setup into verification. See
-[tests are the first-class examples](project-philosophy.md#tests-are-the-first-class-examples).
+[tests are the first-class examples](../../agents.d/context/TESTING.md#review-the-final-suite-twice).
 
 ## 2026-12-23 — What a test makes permanent
 
@@ -54,7 +53,7 @@ the rule behind it stopped useful comparisons. Claude proposed matching on the f
 > yeah its bad to add tests that make something we dont want or dont care about permenant
 
 The example now shows that inserting a test leaves the others comparable. See
-[what a test makes permanent](project-philosophy.md#what-a-test-makes-permanent).
+[what a test makes permanent](../../agents.d/context/TESTING.md#what-a-test-makes-permanent).
 
 ## 2026-12-23 — The bar, and who decides
 
@@ -66,7 +65,7 @@ It had already happened. Claude rated the comparison tests about a 9 after its o
 question found that the seventh example preserved a Vitest quirk.
 
 The guidance states the bar and asks authors for specific gaps instead of a score. It also says not
-to use checked-in tests as the measure. See [the bar](project-philosophy.md#the-bar-is-9-out-of-10).
+to use checked-in tests as the measure. See [the bar](../../agents.d/context/TESTING.md#the-bar-is-9-out-of-10).
 Whether this keeps reviews honest remains open.
 
 > if its cheap, a subagent might be more objective?
@@ -87,7 +86,7 @@ prompts invited it.
 
 > may need to few shot em
 
-See [ask a fresh reader](fresh-reader.md), which has a prompt with sample answers. The first reader
+See [ask a fresh reader](../../agents.d/context/fresh-reader.md), which has a prompt with sample answers. The first reader
 to use it returned three items. All were accurate, and none questioned a settled decision or
 wording. That is one trial, and the prompt also listed deliberate decisions for the first time.
 Whether the samples narrow what readers look for remains open.
@@ -119,7 +118,7 @@ While reviewing reporting, Codex proposed simplifying the filesystem setup in th
 The current interface can be part of the problem. For example, checking how a reporter handles
 a pending result should not require configuring a Vite plugin. Keep an example that proves
 the plugin installs the reporter and exercise result variations on the reporter itself.
-See [design feedback](project-philosophy.md#treat-hard-to-write-tests-as-design-feedback).
+See [design feedback](../../agents.d/context/TESTING.md#treat-hard-to-write-tests-as-design-feedback).
 
 ## 2026-12-25 — Subsystem design and testability
 
@@ -130,4 +129,4 @@ After the reporting refactor, RoB reflected on what made the examples easier to 
 The reporter examples used to construct a Vite configuration to reach a decision about a
 test result. Extracting the reporter made its inputs visible and let the examples call it
 directly. Hiding the configuration in a helper would have left that dependency in place.
-See [treat hard-to-write tests as design feedback](project-philosophy.md#treat-hard-to-write-tests-as-design-feedback).
+See [treat hard-to-write tests as design feedback](../../agents.d/context/TESTING.md#treat-hard-to-write-tests-as-design-feedback).

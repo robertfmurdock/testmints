@@ -47,10 +47,23 @@ task after the change. Substitute the printed paths below.
 
 Inspection shows what Gradle reported for each test, including failures
 and tests with no timings. Comparison lists workload changes and exclusions
-first. Among comparable tests the largest setup savings come first. A
-negative change means the phase got shorter. Read across the row to see
-where that time went. The [comparison tests](src/test/kotlin/com/zegreatrob/testmints/logs/RunsTest.kt)
-show a 700 ms setup saving entirely spent in exercise.
+first, then ranks comparable tests by setup saving, largest first.
+
+### Where did the wait go?
+
+Use the phase names to trace a change in the report back to the test.
+Which board operation saved time in this
+[Gradle comparison test](src/test/kotlin/com/zegreatrob/testmints/logs/RunsTest.kt)?
+
+```text
+Boards / open | setup -700 ms | exercise +700 ms | verify 0 ms | cleanup 0 ms | sum 0 ms
+Boards / edit | setup -200 ms | exercise 0 ms | verify 0 ms | cleanup 0 ms | sum -200 ms
+```
+
+Only `edit` saved time. In `open`, exercise took every
+millisecond that setup saved. Check whether the action now waits for
+something setup used to prepare. The [Vitest example](../../javascript/README.md#did-setup-get-cheaper)
+shows how a faster setup can even hide a slowdown.
 
 ### What the numbers mean
 

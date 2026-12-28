@@ -1,11 +1,9 @@
 # Ask a fresh reader
 
-Someone who knows why a test exists can’t easily see what it fails to say. A small subagent that
-hasn’t seen the work can. Use one for a new or reworked suite.
+A colleague or a fresh agent can spot what an author takes for granted.
 
-1. Fill in the prompt below and give it to a new subagent. List the test names in order. Put
-   [known limits in the code](project-philosophy.md#show-known-limits-where-they-matter), where the
-   reader will find them. State only the deliberate decisions the code can’t express, as facts, and
+1. Fill in the prompt below and give it to the reader. List the test names in order.
+   State only the deliberate decisions the code can’t express, as facts, and
    keep your opinion of the tests out of it.
 2. Reproduce what it reports. Try each surviving mistake as a temporary fault and each bug with real
    input. Readers get details wrong.

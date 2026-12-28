@@ -1,9 +1,27 @@
 # Testing TestMints
 
-A test here teaches someone how to use the library. Make the caller's example
-easy to read and make the test fail if the promised behavior disappears.
-Use the [shared skill](../../skills/testmints/SKILL.md) for phase design and
-[local rules](../../AGENTS.md#test-naming) for naming and case selection.
+Use the [shared skill](../../skills/testmints/SKILL.md#make-the-phases-tell-the-story)
+for scenario design and [local rules](../../AGENTS.md#test-naming) for naming
+and case selection.
+[JavaScript conventions](../../javascript/docs/project-philosophy.md)
+cover runner registration and compiler fixtures.
+
+## What a test makes permanent
+
+- What would someone learn from reading this example?
+- What desirable behavior could we lose without this evidence?
+
+Imagine a change we'd welcome. Would the test fight it? An early Vitest
+example recorded that inserting a test broke comparisons for the test
+below it. Better identifiers would have broken that example. In the
+[comparison suite](../../javascript/test/compare.test.ts), look for
+“inserting a test above another one”. The new test appears as added and
+the old one still shows its setup saving. Matching by position would
+lose that saving. Improving the identifiers is now safe.
+
+Ask the same question about a limitation. Would we miss the limitation,
+or the honest answer we give callers while it exists? Reporting elapsed
+time as unknown protects readers from an unsupported claim.
 
 ## Start with the failure
 
@@ -15,13 +33,24 @@ Use the [shared skill](../../skills/testmints/SKILL.md) for phase design and
    first. Read the failure. A missing symbol can demonstrate an API gap but
    cannot establish that the behavioral assertion works. Get to that assertion
    where practical, then make the smallest change that satisfies the example.
-3. Refactor both sides while green. If the test is hard to arrange or observe,
-   look for a decision tangled up with orchestration. Preserve evidence for
-   the real interaction when extracting a decision.
+   For new or changed behavior, demonstrate that a plausible mistake fails
+   the intended assertion. Try a reversible fault when practical. If you
+   cannot exercise the real boundary, report the gap and the nearest evidence.
+3. Refactor both sides while green. If the test is hard to arrange or
+   observe, [look for the decision](#treat-hard-to-write-tests-as-design-feedback)
+   before adding a helper.
 4. For a passing characterization or a test-only change, trace a realistic
    mistake to the assertion that catches it. If in doubt, try a small reversible
    fault locally, confirm the failure reason, restore the code and rerun.
    Explain any limit on what the example establishes.
+
+### Treat hard-to-write tests as design feedback
+
+Which subsystem owns the decision? Give a reporter a pending result to
+show what it records. Run Vitest to show that the plugin installs the
+reporter alongside the user's own. If every result variation requires
+a plugin configuration, consider [separating the decision from the wiring](../../javascript/docs/rob-log.md#2026-12-25--subsystem-design-and-testability).
+Keep the integration example that proves the wiring works.
 
 ## Choose an observation that survives the mistake
 
@@ -86,10 +115,28 @@ paths, including any intentional differences in [ownership](LIBRARY_DESIGN.md#li
 
 ## Review the final suite twice
 
-- **As a reader**, predict the behavior from the test name in its suite. Then
-  read the body without the card. Can you recover the decisive input, action
-  and outcome without opening a helper? Expose any missing detail in the call
-  or move it back into the scenario.
+### The bar is 9 out of 10
+
+Every TestMints suite should earn at least 9 out of 10 from a reader
+on **each** of two questions. How easy is it to read? How clearly does
+it teach the feature? Aim for 10 on both. Existing tests can fall short,
+so matching a neighboring example tells us little.
+
+Name the weakest example, what a newcomer could misunderstand and what
+would make it clearer. Fix it or explain why it stays. An author's own
+score cannot establish that the suite meets the bar. If asked for a
+score, lead with the gaps. If none stand out, take another look.
+
+### Read for clarity and check the evidence
+
+- **As a reader**, read the names alone, then the suite in order without
+  the card. Start with the smallest complete example and build toward
+  options and failures. Even a tricky case should reveal what matters.
+  Can you recover the decisive input, action and outcome without opening
+  a helper? Expose any missing detail in the call or move it back into
+  the scenario. Prefer names and structure to comments
+  describing mechanics. Save comments for a trade-off or external behavior
+  the code cannot explain.
 - **As a maintainer**, identify a plausible regression and follow it to a
   failing assertion. Could another condition produce the same result? Could
   expected and actual values share the same faulty calculation? Strengthen
@@ -100,18 +147,8 @@ and [verify the final change](GRADLE.md#verification).
 
 ### When a fresh reader can help
 
-For a new or reworked suite, consider an independent read when the author
-already knows which relationship matters. Record your own two passes first.
-Give a colleague or a fresh agent the names in order, then the bodies, then
-the implementation. Withhold your findings and the proposed fix.
-
-- What rule do you predict from each name? After reading the examples,
-  which one taught you something different or left the result unexplained?
-- What small change could keep these examples green while hurting a caller?
-  Show the change and the affected caller if you can.
-
-Check the suggestion against the surrounding suite. Try the fault locally
-and restore it. In the [reporter trial](../work_completed/MINT-21-fresh-reader.md#outcome),
+For a new or reworked suite, ask a [fresh reader](fresh-reader.md) to
+review it after your own two passes. In the [reporter trial](../work_completed/MINT-21-fresh-reader.md#outcome),
 the wider suite already caught a missing notification. A narrower catch
 survived both JVM suites. Changing what one reporter threw made the
 lost teardown visible without another test.

@@ -39,6 +39,8 @@ trivial edits can skip a card.
 
 When changing behavior or writing, reviewing or refactoring tests, use the
 [TestMints skill](skills/testmints/SKILL.md) and [testing guide](agents.d/context/TESTING.md).
+Apply the [shared review standard](agents.d/context/TESTING.md#the-bar-is-9-out-of-10)
+to every suite. Keep runner-specific decisions in the relevant package guidance.
 Use the tracked skill as the reference when an installed copy differs.
 Use TestMints to test TestMints.
 
