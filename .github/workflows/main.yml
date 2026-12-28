@@ -149,7 +149,7 @@ jobs:
   npm:
     needs: build-job
     if: >-
-      !cancelled() && github.ref == 'refs/heads/master' && vars.JAVASCRIPT_PUBLISH == 'true' &&
+      !cancelled() && github.ref == 'refs/heads/master' &&
       (github.event_name == 'workflow_dispatch' ||
        (needs.build-job.result == 'success' && needs.build-job.outputs.stable == 'true'))
     runs-on: ubuntu-latest
@@ -205,4 +205,4 @@ jobs:
           npm install --global "$manager"
           test "npm@$(npm --version)" = "$manager"
           npm ci --ignore-scripts
-          node scripts/release.mjs .release/*.tgz --publish
+          node scripts/publish.mjs .release/*.tgz

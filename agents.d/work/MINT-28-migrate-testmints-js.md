@@ -153,7 +153,7 @@ under its existing name. Publish to npm only when the package changes.
   tests reported locally. The scheduled PR job requires master.
 
 - 2026-12-28 — Moved the remaining npm delivery decisions out of the
-  workflow into [release.mjs](../../javascript/scripts/release.mjs).
+  workflow into [release.mjs](https://github.com/robertfmurdock/testmints/blob/d7725cd59f6bfd2deaeedde6d418a041da0ae3bd/javascript/scripts/release.mjs).
   The workflow still owns the tested SHA, tag, permissions and artifact.
   The default command only compares. The explicit publish path shares
   verification with retries and never loops over the upload.
@@ -202,10 +202,22 @@ under its existing name. Publish to npm only when the package changes.
   and 173 JS tests reported. The JS fingerprint stayed at `83e04919a58a`
   (prefix). Confirmed installed Work Cards 5.29.0 could explain JMIN-6.
 
+- 2026-12-28 — Verified both imported commits in a fresh master clone.
+  [Build 52326428797](https://github.com/robertfmurdock/testmints/actions/runs/52326428797)
+  passed and tagged d7725cd5 as 12.8.6. Confirmed npm trusts only this
+  repository's main.yml. [Delivery 52329333671](https://github.com/robertfmurdock/testmints/actions/runs/52329333671)
+  published 12.8.6. The registry tarball matched the CI artifact byte for
+  byte. Checked latest, provenance against the workflow, commit and SHA-512,
+  and ran verify-release-package.mjs on the registry download in isolation.
+- 2026-12-28 — Removed the temporary workflow and command-line opt-ins.
+  Renamed the script so old rehearsal commands cannot upload. Exercised
+  the job condition locally across 48 combinations. With a simulated registry,
+  verified one upload, retry, unchanged content and failed lookup. Root
+  `./gradlew check -q --console=plain --no-daemon` passed with 1,060 Kotlin
+  and 173 JavaScript tests reported.
+
 ## Outcome
 
-Sibling release and dependency automation are disabled. After CI review,
-merge `mint-28-integration` with ancestry intact and verify both sibling
-commits on master. Continue the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
-with npm trusted publishing. No public tag or registry upload. Keep this card active
-through the first verified release and sibling retirement.
+The [npm release](../../javascript/docs/publishing.md) now follows the shared
+stable version whenever package contents change. The first release is verified.
+Keep the card active until the sibling repository is retired.

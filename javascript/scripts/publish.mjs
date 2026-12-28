@@ -111,17 +111,13 @@ async function publish(candidate, current, version) {
 	throw new Error(`npm latest did not reach ${version}`);
 }
 
-const [candidate, flag] = process.argv.slice(2);
-if (
-	!candidate ||
-	process.argv.length > 4 ||
-	(flag !== undefined && flag !== "--publish")
-)
-	throw new Error("Usage: node scripts/release.mjs <tarball> [--publish]");
+const [candidate] = process.argv.slice(2);
+if (!candidate || process.argv.length !== 3)
+	throw new Error("Usage: node scripts/publish.mjs <tarball>");
 const version = process.env.RELEASE_VERSION;
 if (!stableVersion.test(version))
 	throw new Error("Expected stable RELEASE_VERSION");
 const current = await packageContents(candidate, version);
-const changed = await shouldPublish(current, version);
-console.log(`publish=${changed}`);
-if (changed && flag === "--publish") await publish(candidate, current, version);
+if (await shouldPublish(current, version))
+	await publish(candidate, current, version);
+else console.log("Package contents match npm latest. Skipping upload.");
