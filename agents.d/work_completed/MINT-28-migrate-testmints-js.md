@@ -45,7 +45,7 @@ under its existing name. Publish to npm only when the package changes.
 
 1. Refresh both branch tips, tags and npm latest. Inventory outstanding
    branches, issues and PRs. Preserve a mirror with the original refs.
-   Rehearse the [MINT-27 subtree import](../work_completed/MINT-27-investigate-testmints-js.md#cutover-order)
+   Rehearse the [MINT-27 subtree import](MINT-27-investigate-testmints-js.md#cutover-order)
    on a disposable branch. Check version calculation against imported
    commit messages. Freeze sibling changes and repeat at the pinned tip
    for the actual import. Keep the merge separate from adaptations and
@@ -56,7 +56,7 @@ under its existing name. Publish to npm only when the package changes.
    automation into the daily Gradle job. Use a single root task and PR for
    catalog, Yarn and npm updates. Keep npm edits inside javascript/.
 3. Feed a deterministic manifest of packed files into the aggregate
-   fingerprint using the [tested approach](../work_completed/MINT-27-investigate-testmints-js.md#fingerprint-integration).
+   fingerprint using the [tested approach](MINT-27-investigate-testmints-js.md#fingerprint-integration).
    Reuse the package comparator's rules. Remove the separate JS version
    calculation and tagging. Pack at the root stable version, verify the
    tarball, compare against the exact version resolved from npm latest
@@ -76,7 +76,7 @@ under its existing name. Publish to npm only when the package changes.
 
 ## Execution log
 
-- 2026-12-27 — Opened from [MINT-27](../work_completed/MINT-27-investigate-testmints-js.md).
+- 2026-12-27 — Opened from [MINT-27](MINT-27-investigate-testmints-js.md).
   Next, record the current source and destination SHAs and rehearse the
   history-preserving import with release jobs disabled.
 
@@ -98,8 +98,8 @@ under its existing name. Publish to npm only when the package changes.
   26dba59cf9172284eb02284217254cdf32a7a90f. CI checks that ancestry.
   Sibling changes are not frozen. Recheck before merging without squash or rebase.
 - Added the fifth included build and gated root workflows. Moved JMIN-6
-  and JMIN-8 into [MINT-29](MINT-29-operation-timings.md) and
-  [MINT-30](MINT-30-owned-tasks.md). Verified archived JMIN lookup.
+  and JMIN-8 into [MINT-29](../work/MINT-29-operation-timings.md) and
+  [MINT-30](../work/MINT-30-owned-tasks.md). Verified archived JMIN lookup.
   No repository secret named DEPENDENCY_UPDATE_TOKEN was listed. Check
   organization access and branch permissions before enabling the updater.
 - Ran `./gradlew assemble check -Pversion=12.8.5` with 409 tasks executed,
@@ -216,8 +216,15 @@ under its existing name. Publish to npm only when the package changes.
   `./gradlew check -q --console=plain --no-daemon` passed with 1,060 Kotlin
   and 173 JavaScript tests reported.
 
+- 2026-12-28 — Confirmed the sibling main tip was still 1fe2d914 and
+  reachable from master. No pull requests were open. Archived
+  [testmints-js](https://github.com/robertfmurdock/testmints-js) and verified
+  GitHub reports it archived. Its About section points to the maintained
+  package. The five issues linked above remain readable in the archive.
+
 ## Outcome
 
-The [npm release](../../javascript/docs/publishing.md) now follows the shared
-stable version whenever package contents change. The first release is verified.
-Keep the card active until the sibling repository is retired.
+TestMints now maintains both implementations and preserves the original
+JavaScript history. The [npm release](../../javascript/docs/publishing.md)
+follows the shared stable version whenever package contents change.
+Verified the first publication at 12.8.6 and retired the sibling repository.
