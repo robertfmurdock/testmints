@@ -7,7 +7,7 @@ import type {
 	JSONReportSpec,
 	JSONReportSuite,
 } from "@playwright/test/reporter";
-import { assert, expect, test } from "vitest";
+import { assert, expect, test, vi } from "vitest";
 import { readRun, type SavedRun } from "../src/node.js";
 import { readManifest } from "../src/reporting.js";
 import { mint } from "../src/vitest.js";
@@ -22,6 +22,9 @@ import {
 } from "./saved-runs.js";
 import { expectFreshPreparation, expectReuse } from "./shared-preparation.js";
 import { temporaryDirectory } from "./temporary-directory.js";
+
+// Each example starts a separate Playwright runner and its workers.
+vi.setConfig({ testTimeout: 15_000 });
 
 const run = promisify(execFile);
 
@@ -87,7 +90,6 @@ test(
 			expect(phases.map((event) => event.phase)).toEqual(steps);
 		},
 	}),
-	15_000,
 );
 
 test(
@@ -128,7 +130,6 @@ test(
 			expectReuse(attempt("Settings"), replacement);
 		},
 	}),
-	15_000,
 );
 
 function recordedAttempt(run: SavedRun, scenario: JSONReportSpec, retry = 0) {
@@ -183,7 +184,6 @@ test(
 			}
 		},
 	}),
-	15_000,
 );
 
 test(
@@ -228,7 +228,6 @@ test(
 			]);
 		},
 	}),
-	15_000,
 );
 
 async function profileResults(directory: string) {
@@ -362,7 +361,6 @@ test(
 			});
 		},
 	}),
-	15_000,
 );
 
 test(
@@ -534,5 +532,4 @@ test(
 			expect(exitCode).toBe(0);
 		},
 	}),
-	15_000,
 );

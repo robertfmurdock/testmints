@@ -179,6 +179,18 @@ under its existing name. Publish to npm only when the package changes.
   `npm run cards -- explain JMIN-6` and `./gradlew check -q --console=plain`
   with 1,060 Kotlin and 173 JavaScript tests reported locally.
 
+- [Linux CI on b57668b1](https://github.com/robertfmurdock/testmints/actions/runs/52310331484)
+  hit Vitest's five-second default while starting a real Playwright worker
+  for the shared disposal failure example. Nearby subprocess examples took
+  4–11 seconds. Only two worker examples lacked the suite's usual 15 seconds.
+  Reproduced the same timeout with an untracked Node preload delaying the
+  Playwright CLI by 5.1 seconds. With the file-level limit both worker
+  examples passed under that delay. Confirmed the assertions still check
+  the exact shutdown diagnostic and exit status, resource close order and
+  count. The 500 ms Playwright timeout and explicit 60 second outer guards
+  for stopped runners are unchanged. Root `check` passed locally, including
+  all 173 JavaScript tests.
+
 ## Outcome
 
 Local integration verified on `mint-28-integration`. Follow the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
