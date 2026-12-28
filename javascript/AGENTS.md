@@ -13,9 +13,10 @@ For reviews, planning, and prose-only edits, run checks when they help answer th
 
 ## Executable examples
 
-When available, use the `$testmints` skill when designing, writing, reviewing, or refactoring
-tests and when defining acceptance evidence for work cards. Apply it while choosing the
-scenario and again when checking which assertion would catch a plausible regression.
+Use the [tracked TestMints skill](../skills/testmints/SKILL.md) and
+[testing guide](../agents.d/context/TESTING.md) when designing or reviewing examples and defining
+acceptance evidence for work cards. Check which assertion would catch a plausible regression.
+For behavior shared with Kotlin, compare the [lifecycle examples](../agents.d/context/LIBRARY_DESIGN.md#lifecycle-ownership).
 
 Our tests should demonstrate the practices we recommend to callers. If a real example
 exposes a gap in the skill, describe the example and the missing guidance for upstream review.

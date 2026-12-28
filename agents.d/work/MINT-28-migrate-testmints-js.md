@@ -167,6 +167,18 @@ under its existing name. Publish to npm only when the package changes.
   identical bytes and a single upload across two invocations. No live
   publication was attempted.
 
+- 2026-12-28 — Pointed JavaScript contributors to the shared testing
+  guidance, linked [executable lifecycle examples](../context/LIBRARY_DESIGN.md#lifecycle-ownership)
+  and removed the nested Work Cards skill that still suggested a second
+  queue. Historical JMIN lookup remains available. The Kotlin suites
+  disagree on the label for a simultaneous exercise and context close
+  failure. Standard exposes the exercise error as “Template teardown
+  exception” and async as “Exercise exception”. These keys are observable
+  through `CompoundMintTestException.exceptions`. Left their compatibility
+  decision open and preserved both APIs. Verified the links and anchors,
+  `npm run cards -- explain JMIN-6` and `./gradlew check -q --console=plain`
+  with 1,060 Kotlin and 173 JavaScript tests reported locally.
+
 ## Outcome
 
 Local integration verified on `mint-28-integration`. Follow the [cutover guide](../../javascript/docs/publishing.md#switch-publishers)
