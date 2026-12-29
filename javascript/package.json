@@ -16,7 +16,7 @@
 	"bin": {
 		"testmints": "./dist/cli.js"
 	},
-	"packageManager": "npm@11.19.1",
+	"packageManager": "npm@11.21.3",
 	"engines": {
 		"node": ">=22",
 		"npm": ">=11"
@@ -72,7 +72,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.12",
-		"@continuous-excellence/work-cards": "5.29.0",
+		"@continuous-excellence/work-cards": "5.30.0",
 		"@playwright/test": "^1.66.1",
 		"@types/node": "^26.6.12",
 		"tar-stream": "^3.3.0",
