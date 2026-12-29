@@ -4,6 +4,7 @@ import groovy.json.JsonSlurper
 
 plugins {
     base
+    id("com.zegreatrob.testmints.plugins.release-consumer")
     alias(libs.plugins.com.github.node.gradle.node)
     alias(libs.plugins.com.zegreatrob.tools.fingerprint)
 }
@@ -57,7 +58,7 @@ val npmCheck = tasks.register<NpmTask>("npmCheck") {
 }
 
 val packageManifest = tasks.register<NpmTask>("packageManifest") {
-    dependsOn(npmBuild)
+    inputs.files(npmBuild)
     args.set(listOf("run", "release:manifest"))
     outputs.file(layout.buildDirectory.file("contents.json"))
     outputs.upToDateWhen { false }
@@ -79,8 +80,11 @@ val summarize = tasks.register<NpmTask>("summarize") {
 npmCheck.configure { finalizedBy(summarize) }
 
 val releaseVersion = providers.gradleProperty("version")
+val releaseTarball = releaseVersion.map { ".release/continuous-excellence-testmints-js-$it.tgz" }
 val packRelease = tasks.register<NpmTask>("packRelease") {
-    dependsOn(npmBuild)
+    group = "publishing"
+    description = "Packs the compiled JavaScript for the selected release."
+    inputs.files(npmBuild)
     environment.put("RELEASE_VERSION", releaseVersion)
     args.set(listOf("run", "release:stage"))
     outputs.dir(".release")
@@ -88,9 +92,30 @@ val packRelease = tasks.register<NpmTask>("packRelease") {
 }
 
 tasks.register<NpmTask>("verifyRelease") {
+    group = "verification"
+    description = "Installs and exercises the candidate in an isolated consumer."
     inputs.files(packRelease)
     environment.put("RELEASE_VERSION", releaseVersion)
-    args.set(releaseVersion.map { version ->
-        listOf("run", "release:verify", "--", ".release/continuous-excellence-testmints-js-$version.tgz")
+    args.set(releaseTarball.map { listOf("run", "release:verify", "--", it) })
+}
+
+fun NpmTask.configureDistribution() {
+    group = "publishing"
+    dependsOn(tasks.npmInstall)
+    environment.put("RELEASE_VERSION", releaseVersion)
+}
+
+tasks.register<NpmTask>("distributeNpm") {
+    description = "Retries delivery using the tarball from a published GitHub release."
+    configureDistribution()
+    args.set(listOf("run", "release:publish"))
+}
+
+val published = configurations.named("publishedRelease")
+tasks.register<NpmTask>("distributeReleaseNpm") {
+    description = "Delivers the verified tarball after GitHub publication."
+    configureDistribution()
+    args.set(published.flatMap { it.elements }.map { assets ->
+        listOf("run", "release:publish", "--", assets.single().asFile.absolutePath)
     })
 }

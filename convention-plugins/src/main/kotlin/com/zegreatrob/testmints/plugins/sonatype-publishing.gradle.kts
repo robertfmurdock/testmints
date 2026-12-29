@@ -15,3 +15,7 @@ nexusPublishing {
         }
     }
 }
+
+if (!version.toString().contains("SNAPSHOT")) {
+    pluginManager.apply("com.zegreatrob.testmints.plugins.release-consumer")
+}

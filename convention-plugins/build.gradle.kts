@@ -18,6 +18,7 @@ dependencies {
     implementation(libs.bouncycastle.openpgp)
     testImplementation(kotlin("test-junit"))
     testImplementation(gradleTestKit())
+    testImplementation(libs.testmints.standard)
     implementation(platform(libs.kotlin.bom))
     implementation(libs.kotlin.gradle.plugin)
     implementation(libs.nl.littlerobots.vcu.plugin)

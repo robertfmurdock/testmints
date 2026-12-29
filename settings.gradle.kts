@@ -10,6 +10,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "testmints-root"
 
+// Expose the published release variant to the included builds.
+includeBuild(".")
 includeBuild("libraries")
 includeBuild("javascript")
 includeBuild("plugins")

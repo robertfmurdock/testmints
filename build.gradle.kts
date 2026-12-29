@@ -1,3 +1,4 @@
+import com.zegreatrob.testmints.plugins.publishReleaseCandidate
 import com.zegreatrob.tools.workcards.NextWorkCardTask
 import nl.littlerobots.vcu.plugin.versionSelector
 import java.time.LocalDate
@@ -33,7 +34,7 @@ val dashboardBuildTestCounts = configurations.resolvable("dashboardBuildTestCoun
     }
 }
 dashboardBuildTestCounts.configure {
-    extendsFrom(includedBuildVerificationDependencies.get())
+    extendsFrom(includedBuildVerificationDependencies)
 }
 
 val collectedReports = configurations.resolvable("collectedReports") {
@@ -43,7 +44,7 @@ val collectedReports = configurations.resolvable("collectedReports") {
     }
 }
 collectedReports.configure {
-    extendsFrom(includedBuildVerificationDependencies.get())
+    extendsFrom(includedBuildVerificationDependencies)
 }
 
 dependencies {
@@ -53,19 +54,29 @@ dependencies {
     add("includedBuildVerificationDependencies", "com.zegreatrob.testmints.dashboard:convention-plugins:1")
 }
 
+val javascriptBuild = gradle.includedBuild("javascript")
+
 dashboardTestSummary {
     includedCounts.from(dashboardBuildTestCounts)
-    val javascript = gradle.includedBuild("javascript")
     reports.from(
-        files(javascript.projectDir.resolve("check-results/vitest.junit.xml"))
-            .builtBy(javascript.task(":npmCheck")),
+        files(javascriptBuild.projectDir.resolve("check-results/vitest.junit.xml"))
+            .builtBy(javascriptBuild.task(":npmCheck")),
     )
 }
+
+val stable = !version.toString().contains("SNAPSHOT")
+val npmCandidate = layout.projectDirectory.file(
+    providers.gradleProperty("version").map { "javascript/.release/continuous-excellence-testmints-js-$it.tgz" },
+)
+if (stable) publishReleaseCandidate(npmCandidate)
 
 tagger {
     releaseBranch = "master"
     githubReleaseEnabled.set(true)
     githubReleaseDraft.set(true)
+    if (stable) {
+        githubReleaseAssets.from(files(npmCandidate).builtBy(javascriptBuild.task(":verifyRelease")))
+    }
     githubReleaseAssets.from(
         files(
             layout.buildDirectory.file("aggregate-fingerprint.txt"),
@@ -90,7 +101,7 @@ abstract class MavenReleasesPaused : ValueSource<Boolean, ValueSourceParameters.
 tasks {
     assemble {
         dependsOn(aggregateFingerprints)
-        dependsOn(gradle.includedBuild("javascript").task(":assemble"))
+        dependsOn(javascriptBuild.task(":assemble"))
     }
     val librariesBuild = gradle.includedBuild("libraries")
     val publishableBuilds = listOf(
@@ -100,11 +111,11 @@ tasks {
     val pluginsTestBuild = gradle.includedBuild("plugins-test")
     val catalogOwnerBuilds = publishableBuilds + gradle.includedBuild("convention-plugins")
     val includedBuilds = catalogOwnerBuilds + pluginsTestBuild
-    val stable = !project.version.toString().contains("SNAPSHOT")
     val mavenReleasesPaused = providers.of(MavenReleasesPaused::class) {}
     val publish = register("publish") {
         group = "publishing"
-        description = "Publishes the libraries and Gradle plugins."
+        description = "Publishes libraries, Gradle plugins and the npm candidate for a stable release."
+        if (stable) dependsOn(javascriptBuild.task(":distributeReleaseNpm"))
         mustRunAfter(check)
         if (stable && mavenReleasesPaused.get()) {
             logger.lifecycle("Central quota reached. Stable Maven and Gradle plugin publishing paused until ${MavenReleasesPaused.resumeOn} UTC.")
@@ -120,7 +131,7 @@ tasks {
         commandLine(rootDir.resolve("gradlew"), "kotlinUpgradeYarnLock")
     }
     "versionCatalogUpdate" {
-        dependsOn(gradle.includedBuild("javascript").task(":updateDependencies"))
+        dependsOn(javascriptBuild.task(":updateDependencies"))
         dependsOn(provider { catalogOwnerBuilds.map { it.task(":versionCatalogUpdate") } })
     }
     register("kotlinUpgradeYarnLock") {
@@ -151,24 +162,31 @@ tasks {
         dependsOn(provider { includedBuilds.map { it.task(":lintKotlin") } })
     }
     check {
-        dependsOn(gradle.includedBuild("javascript").task(":check"))
+        dependsOn(javascriptBuild.task(":check"))
         dependsOn(provider { (getTasksByName("check", true) - this).toList() })
         dependsOn(provider { includedBuilds.map { it.task(":check") } })
         finalizedBy("dashboardTestSummary")
     }
     clean {
-        dependsOn(gradle.includedBuild("javascript").task(":clean"))
+        dependsOn(javascriptBuild.task(":clean"))
         dependsOn(provider { includedBuilds.map { it.task(":clean") } })
+    }
+    if (stable) {
+        tag {
+            dependsOn(assemble, "validateGithubReleaseAssets")
+            val ref = providers.environmentVariable("GITHUB_REF")
+            val requested = gradle.startParameter.taskNames.map { it.removePrefix(":") }
+            doFirst {
+                require("release" in requested || "tag" in requested) {
+                    "Run release explicitly to create a stable tag, or :javascript:distributeNpm for npm recovery"
+                }
+                require(!ref.isPresent || ref.get() == "refs/heads/master") { "Stable releases require master" }
+            }
+        }
     }
     release {
         mustRunAfter(check, assemble)
         finalizedBy(publish, currentContributionData)
-    }
-    named("githubReleasePublish") {
-        if (stable && !mavenReleasesPaused.get()) {
-            dependsOn(publish)
-            dependsOn(publishableBuilds.map { it.task(":closeAndReleaseSonatypeStagingRepository") })
-        }
     }
     currentContributionData {
         mustRunAfter(tag)
