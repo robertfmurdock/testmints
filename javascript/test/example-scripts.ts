@@ -64,14 +64,11 @@ function setClock(events: TestmintEvent[], timing: Timing) {
 	}
 }
 
-/** Compile an example against the packed library, as a separate project would. */
-export async function compileExample<Report = unknown>(
-	scope: ResourceScope,
-	name: "rank" | "compare",
-) {
+const tsc = resolve("node_modules/.bin/tsc");
+
+export async function installExamplePackage(scope: ResourceScope) {
 	const staging = await temporaryDirectory(scope, "package staging");
 	const consumer = await temporaryDirectory(scope, "standalone consumer");
-	const tsc = resolve("node_modules/.bin/tsc");
 	await exec(tsc, [
 		"-p",
 		"tsconfig.build.json",
@@ -97,6 +94,15 @@ export async function compileExample<Report = unknown>(
 		],
 		{ cwd: consumer, env },
 	);
+	return consumer;
+}
+
+/** Compile an example against the packed library, as a separate project would. */
+export async function compileExample<Report = unknown>(
+	scope: ResourceScope,
+	name: "rank" | "compare",
+) {
+	const consumer = await installExamplePackage(scope);
 	await copyFile(`examples/${name}.mts`, resolve(consumer, `${name}.mts`));
 	await exec(
 		tsc,

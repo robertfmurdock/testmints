@@ -53,6 +53,17 @@ instance. Name configured functions for their purpose, such as `authenticatedMin
 when the module path names its purpose. See [test templates](https://github.com/robertfmurdock/testmints/blob/master/javascript/docs/template-design.md) for examples
 and lifecycle details.
 
+## One mint in a Node suite
+
+On the chart, the label reads Fish & Chips Island. In the exported SVG,
+the ampersand needs to become `&amp;`. The [node:test example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/node-test/README.md)
+checks the label in a plain test and the export in a mint. Node owns the
+shared browser. Each test owns a page.
+
+The example returns the executor's promise to Node and prints phase diagnostics.
+It also shows why a cancellation hook waits for cleanup. Use the package root
+for execution and `/node` for [reading saved runs](#read-saved-runs-from-node).
+
 ## Local phase artifacts with Vitest
 
 Enable the Node/Vitest reporting plugin in `vitest.config.ts`. Existing `mint` callbacks need no

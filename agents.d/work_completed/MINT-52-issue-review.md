@@ -55,6 +55,6 @@ that would still be useful if every other proposal were dropped.
 - For [#711](https://github.com/robertfmurdock/testmints/issues/711),
   prioritize [installation](MINT-53-runner-peers.md) because it can
   affect a suite before its first mint. Independently try a
-  [Node recipe](../work/MINT-54-node-test.md) and review
+  [Node recipe](MINT-54-node-test.md) and review
   [failure order](MINT-55-journey-failures.md). The reported
   timings do not justify performance work.
