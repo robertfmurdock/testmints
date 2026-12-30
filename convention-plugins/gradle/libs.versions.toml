@@ -1,14 +1,14 @@
 [libraries]
 bouncycastle-openpgp = "org.bouncycastle:bcpg-jdk18on:1.87"
 gradle-nexus-publish-plugin = "io.github.gradle-nexus:publish-plugin:2.0.0"
-guava = "com.google.guava:guava:33.7.2-jre"
-jackson-bom = "com.fasterxml.jackson:jackson-bom:2.18.13"
+guava = "com.google.guava:guava:33.8.0-jre"
+jackson-bom = "com.fasterxml.jackson:jackson-bom:2.23.1"
 kotlin-bom = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinter-gradle = "org.jmailen.gradle:kotlinter-gradle:6.0.0"
 lz4 = "at.yawk.lz4:lz4-java:1.17.1"
 nl-littlerobots-vcu-plugin = "nl.littlerobots.vcu:plugin:1.1.3"
-opentelemetry-api = "io.opentelemetry:opentelemetry-api:1.67.0"
+opentelemetry-api = "io.opentelemetry:opentelemetry-api:1.69.1"
 testmints-standard = "com.zegreatrob.testmints:standard:12.8.0"
 
 [plugins]
