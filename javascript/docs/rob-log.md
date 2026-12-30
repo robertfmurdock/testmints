@@ -141,3 +141,16 @@ the goal for the JavaScript implementation.
 The [shared testing guide](../../agents.d/context/TESTING.md#shared-behavior-and-runner-integration)
 applies this to the executor and its adapters. The [package conventions](project-philosophy.md#own-the-lifecycle-honestly)
 describe which parts of the lifecycle each owns.
+
+## 2026-12-30 — Runner cancellation and application cancellation
+
+We discussed a cancelled test attempt and a test verifying how an application
+recovers a draft after a cancelled save.
+
+> yeah i think that is the cleaner contract too - testmints is essentially running within a runner's context, so it should respect it as broadly as possible while still tryign to keep its own promises.
+>
+> can we get there with a deprecation of the current behavior and the ability to opt-in to the preferred behavior, with intention to promote and remove the deprecation in the next major?
+
+[MINT-60](../../agents.d/work/MINT-60-runner-cancellation.md) records the proposed
+migration. The executor would respect runner cancellation while the scenario
+controls application cancellation. The opt-in interface remains open.
