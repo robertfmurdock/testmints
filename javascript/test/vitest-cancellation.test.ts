@@ -6,7 +6,10 @@ import { captureOutcome, failureOf } from "./capture-outcome.js";
 import { recordingIn, runVitestWithConfig } from "./saved-runs.js";
 import { temporaryDirectory } from "./temporary-directory.js";
 
-async function exportUntilTimeout(directory: string, mode: "record" | "quiet") {
+async function exportUntilTimeout(
+	directory: string,
+	mode: "default" | "record" | "quiet",
+) {
 	const result = await captureOutcome(() =>
 		runVitestWithConfig(
 			"test/fixtures/cancellation.config.ts",
@@ -21,7 +24,26 @@ async function exportUntilTimeout(directory: string, mode: "record" | "quiet") {
 }
 
 test(
-	"without reporting a Vitest timeout still stops the export and closes the map",
+	"with reporting off and no cancellation policy, TestMints still exports and verifies after a Vitest timeout during setup",
+	mint({
+		setup: ({ scope }) => temporaryDirectory(scope, "legacy map exports"),
+		exercise: (directory) => exportUntilTimeout(directory, "default"),
+		verify: async ({ failure, log }, directory) => {
+			expect(failure).toMatchObject({
+				code: 1,
+				stderr: expect.stringMatching(/timed out/i),
+			});
+			expect(log).toEqual({
+				actions: ["opened", "exported Misty Isle", "verified", "closed"],
+				execution: "passed",
+			});
+			expect(await readdir(directory)).toEqual(["actions.json"]);
+		},
+	}),
+);
+
+test(
+	"with respect-runner and reporting off, a Vitest timeout during setup skips export and closes the map",
 	mint({
 		setup: ({ scope }) => temporaryDirectory(scope, "map exports"),
 		exercise: (directory) => exportUntilTimeout(directory, "quiet"),
@@ -40,7 +62,7 @@ test(
 );
 
 test(
-	"with reporting the skipped export appears alongside Vitest's timeout",
+	"with respect-runner and reporting on, the skipped export appears alongside Vitest's timeout",
 	mint({
 		setup: ({ scope }) => temporaryDirectory(scope, "recorded map exports"),
 		exercise: (directory) => exportUntilTimeout(directory, "record"),

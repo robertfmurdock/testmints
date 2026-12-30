@@ -1,83 +1,36 @@
 import { expect, test } from "vitest";
 import {
+	type ExecuteOptions,
 	executeDefinition,
+	type TestmintDefinition,
 	type TestmintEvent,
 	validateDefinition,
 } from "../src/index.js";
 import { mint } from "../src/vitest.js";
 import { captureOutcome, failureOf } from "./capture-outcome.js";
 
-test(
-	"checking the signal after loading a map stops export and retains the page close failure",
-	mint({
-		setup: () => {
-			const controller = new AbortController();
-			const cancelled = new Error("map maker cancelled export");
-			const closeFailed = new Error("browser disconnected");
-			const calls: string[] = [];
-			const page = {
-				loadMap: () =>
-					Promise.resolve().then(() => {
-						controller.abort(cancelled);
-						calls.push("map loaded");
-					}),
-				exportXml: () => calls.push("export"),
-			};
-			const scenario = validateDefinition({
-				setup: ({ scope }) =>
-					scope.using(
-						"map page",
-						() => page,
-						(_, { signal }) => {
-							signal.throwIfAborted();
-							calls.push("close");
-							throw closeFailed;
-						},
-					),
-				exercise: async (page, { signal }) => {
-					await page.loadMap();
-					signal.throwIfAborted();
-					page.exportXml();
-				},
-				verify: () => calls.push("verify"),
-			});
-			return {
-				scenario,
-				signal: controller.signal,
-				calls,
-				cancelled,
-				closeFailed,
-			};
-		},
-		exercise: ({ scenario, signal }) =>
-			captureOutcome(() => executeDefinition(scenario, { signal })),
-		verify: (outcome, { calls, cancelled, closeFailed }) => {
-			expect(calls).toEqual(["map loaded", "close"]);
-			const failure = failureOf(outcome);
-			if (!(failure instanceof AggregateError)) throw failure;
-			expect(failure.errors).toHaveLength(2);
-			expect(failure.errors[0]).toBe(cancelled);
-			expect(failure.errors[1]).toBe(closeFailed);
-		},
-	}),
-);
+function runAttempt<Input, Output>(
+	options: ExecuteOptions,
+	definition: TestmintDefinition<Input, Output>,
+) {
+	const scenario = validateDefinition(definition);
+	return captureOutcome(() => executeDefinition(scenario, options));
+}
+
+function expectFailuresInOrder(error: unknown, first: Error, second: Error) {
+	if (!(error instanceof AggregateError)) throw error;
+	expect(error.errors).toHaveLength(2);
+	expect(error.errors[0]).toBe(first);
+	expect(error.errors[1]).toBe(second);
+}
 
 test(
-	"an already cancelled attempt never starts opening a map",
+	"cancellation before setup starts cleanup without opening or closing a map",
 	mint({
-		setup: () => {
-			const calls: string[] = [];
-			const scenario = validateDefinition({
-				setup: () => calls.push("open"),
-				exercise: () => calls.push("export"),
-				verify: () => calls.push("verify"),
-				teardown: () => calls.push("close"),
-			});
-			return { scenario, calls, signal: AbortSignal.abort(null) };
-		},
-		exercise: ({ scenario, signal, calls }) =>
-			captureOutcome(() =>
-				executeDefinition(scenario, {
+		setup: () => ({ signal: AbortSignal.abort(null), calls: [] as string[] }),
+		exercise: ({ signal, calls }) =>
+			runAttempt(
+				{
 					signal,
 					cancellation: "respect-runner",
 					sink: {
@@ -86,7 +39,13 @@ test(
 								calls.push(`reported start of ${event.phase}`);
 						},
 					},
-				}),
+				},
+				{
+					setup: () => calls.push("open"),
+					exercise: () => calls.push("export"),
+					verify: () => calls.push("verify"),
+					teardown: () => calls.push("close"),
+				},
 			),
 		verify: (outcome, { calls }) => {
 			expect(calls).toEqual(["reported start of teardown"]);
@@ -98,37 +57,36 @@ test(
 test(
 	"when the runner cancels during setup the page finishes opening and closes without exporting",
 	mint({
-		setup: () => {
-			const runner = new AbortController();
-			const cancelled = new Error("export timed out");
-			const calls: string[] = [];
-			const scenario = validateDefinition({
-				setup: ({ scope }) =>
-					scope.using(
-						"map page",
-						async () => {
-							runner.abort(cancelled);
-							await Promise.resolve();
-							calls.push("opened");
-							return "Misty Isle";
-						},
-						(page, { signal }) => {
-							signal.throwIfAborted();
-							calls.push(`close ${page}`);
-						},
-					),
-				exercise: () => calls.push("export"),
-				verify: () => calls.push("verify"),
-				teardown: (page, { signal }) => {
-					signal.throwIfAborted();
-					calls.push(`save diagnostics for ${page}`);
+		setup: () => ({
+			runner: new AbortController(),
+			cancelled: new Error("export timed out"),
+			calls: [] as string[],
+		}),
+		exercise: ({ runner, cancelled, calls }) =>
+			runAttempt(
+				{ signal: runner.signal, cancellation: "respect-runner" },
+				{
+					setup: ({ scope }) =>
+						scope.using(
+							"map page",
+							async () => {
+								runner.abort(cancelled);
+								await Promise.resolve();
+								calls.push("opened");
+								return "Misty Isle";
+							},
+							(page, { signal }) => {
+								signal.throwIfAborted();
+								calls.push(`close ${page}`);
+							},
+						),
+					exercise: () => calls.push("export"),
+					verify: () => calls.push("verify"),
+					teardown: (page, { signal }) => {
+						signal.throwIfAborted();
+						calls.push(`save diagnostics for ${page}`);
+					},
 				},
-			});
-			return { scenario, signal: runner.signal, calls, cancelled };
-		},
-		exercise: ({ scenario, signal }) =>
-			captureOutcome(() =>
-				executeDefinition(scenario, { signal, cancellation: "respect-runner" }),
 			),
 		verify: (outcome, { calls, cancelled }) => {
 			expect(calls).toEqual([
@@ -141,27 +99,27 @@ test(
 	}),
 );
 
-for (const { title, cancel, options, expected } of [
+for (const { title, cancel, options, verdict } of [
 	{
 		title:
 			"cancelling the save leaves the attempt free to verify the recovered draft",
 		cancel: "application",
 		options: { cancellation: "respect-runner" },
-		expected: ["draft: Misty Isle"],
+		verdict: "passed",
 	},
 	{
 		title:
 			"cancelling the attempt skips verification even if the save recovered a draft",
 		cancel: "runner",
 		options: { cancellation: "respect-runner" },
-		expected: [],
+		verdict: "cancelled",
 	},
 	{
 		title:
 			"without the opt-in a suite can still verify a draft recovered from runner cancellation",
 		cancel: "runner",
 		options: {},
-		expected: ["draft: Misty Isle"],
+		verdict: "passed",
 	},
 ] as const) {
 	test(
@@ -170,30 +128,81 @@ for (const { title, cancel, options, expected } of [
 			setup: () => {
 				const runner = new AbortController();
 				const save = cancel === "runner" ? runner : new AbortController();
-				const verified: string[] = [];
-				const scenario = validateDefinition({
-					setup: () => "Misty Isle",
-					exercise: (name) => {
-						save.abort();
-						return save.signal.aborted ? `draft: ${name}` : "published";
-					},
-					verify: (result) => verified.push(result),
-				});
-				return { scenario, runner, verified };
+				return { runner, save, verified: [] as string[] };
 			},
-			exercise: ({ scenario, runner }) =>
-				captureOutcome(() =>
-					executeDefinition(scenario, { signal: runner.signal, ...options }),
+			exercise: ({ runner, save, verified }) =>
+				runAttempt(
+					{ signal: runner.signal, ...options },
+					{
+						setup: () => "Misty Isle",
+						exercise: (name, { signal }) => {
+							save.abort();
+							expect(signal.aborted).toBe(cancel === "runner");
+							return save.signal.aborted ? `draft: ${name}` : "published";
+						},
+						verify: (result) => verified.push(result),
+					},
 				),
 			verify: (outcome, { verified, runner }) => {
-				expect(verified).toEqual(expected);
-				if (expected.length === 0)
+				if (verdict === "cancelled") {
 					expect(failureOf(outcome)).toBe(runner.signal.reason);
-				else expect(outcome.ok).toBe(true);
+					expect(verified).toEqual([]);
+				} else {
+					expect(outcome.ok).toBe(true);
+					expect(verified).toEqual(["draft: Misty Isle"]);
+				}
 			},
 		}),
 	);
 }
+
+test(
+	"checking the signal after loading a map stops export and retains the page close failure",
+	mint({
+		setup: () => {
+			const controller = new AbortController();
+			const cancelled = new Error("map maker cancelled export");
+			const calls: string[] = [];
+			const closeFailed = new Error("browser disconnected");
+			const page = {
+				async loadMap() {
+					await Promise.resolve();
+					controller.abort(cancelled);
+					calls.push("map loaded");
+				},
+				exportXml: () => calls.push("export"),
+				close(signal: AbortSignal) {
+					signal.throwIfAborted();
+					calls.push("close");
+					throw closeFailed;
+				},
+			};
+			return { page, signal: controller.signal, calls, cancelled, closeFailed };
+		},
+		exercise: ({ signal, page, calls }) =>
+			runAttempt(
+				{ signal },
+				{
+					setup: ({ scope }) =>
+						scope.using(
+							"map page",
+							() => page,
+							(page, tools) => page.close(tools.signal),
+						),
+					exercise: async (page, { signal }) => {
+						await page.loadMap();
+						signal.throwIfAborted();
+						page.exportXml();
+					},
+					verify: () => calls.push("verify"),
+				},
+			),
+		verify: (outcome, { calls, cancelled, closeFailed }) => {
+			expect(calls).toEqual(["map loaded", "close"]);
+			expectFailuresInOrder(failureOf(outcome), cancelled, closeFailed);
+		},
+	}),
+);
 
 for (const { interruption, steps } of [
 	{ interruption: "reporting", steps: [] },
@@ -205,46 +214,39 @@ for (const { interruption, steps } of [
 			setup: () => {
 				const runner = new AbortController();
 				const calls: string[] = [];
-				const scenario = validateDefinition({
+				async function cancelDuring(stage: "reporting" | "the runner step") {
+					if (interruption !== stage) return;
+					await Promise.resolve();
+					runner.abort();
+				}
+				const options: ExecuteOptions = {
+					signal: runner.signal,
+					cancellation: "respect-runner",
+					sink: {
+						async emit(event) {
+							if (event.kind === "phase.start" && event.phase === "exercise")
+								await cancelDuring("reporting");
+							if (event.kind === "phase.end" && event.status === "skipped")
+								calls.push(`${event.phase} skipped: ${event.reason}`);
+						},
+					},
+					executePhase: async (phase, action) => {
+						if (phase === "exercise") {
+							calls.push("enter step");
+							await cancelDuring("the runner step");
+						}
+						return action();
+					},
+				};
+				return { runner, calls, options };
+			},
+			exercise: ({ calls, options }) =>
+				runAttempt(options, {
 					setup: () => "Misty Isle",
 					exercise: (map) => calls.push(`export ${map}`),
 					verify: () => calls.push("verify"),
 					teardown: () => calls.push("close"),
-				});
-				return { runner, calls, scenario };
-			},
-			exercise: ({ runner, calls, scenario }) =>
-				captureOutcome(() =>
-					executeDefinition(scenario, {
-						signal: runner.signal,
-						cancellation: "respect-runner",
-						sink: {
-							async emit(event) {
-								if (
-									interruption === "reporting" &&
-									event.kind === "phase.start" &&
-									event.phase === "exercise"
-								) {
-									await Promise.resolve();
-									runner.abort();
-								}
-								if (event.kind === "phase.end" && event.status === "skipped") {
-									calls.push(`${event.phase} skipped: ${event.reason}`);
-								}
-							},
-						},
-						executePhase: async (phase, action) => {
-							if (phase === "exercise") {
-								calls.push("enter step");
-								if (interruption === "the runner step") {
-									await Promise.resolve();
-									runner.abort();
-								}
-							}
-							return action();
-						},
-					}),
-				),
+				}),
 			verify: (outcome, { calls, runner }) => {
 				expect(calls).toEqual([
 					...steps,
@@ -261,28 +263,27 @@ for (const { interruption, steps } of [
 test(
 	"cancellation during verification fails the attempt even when the check and cleanup pass",
 	mint({
-		setup: () => {
-			const runner = new AbortController();
-			const cancelled = new Error("runner stopped during the map check");
-			const events: TestmintEvent[] = [];
-			const scenario = validateDefinition({
-				setup: () => "Misty Isle",
-				exercise: (map) => map,
-				verify: (map) => {
-					runner.abort(cancelled);
-					expect(map).toBe("Misty Isle");
-				},
-				teardown: (_, { signal }) => signal.throwIfAborted(),
-			});
-			return { scenario, signal: runner.signal, events, cancelled };
-		},
-		exercise: ({ scenario, signal, events }) =>
-			captureOutcome(() =>
-				executeDefinition(scenario, {
-					signal,
+		setup: () => ({
+			runner: new AbortController(),
+			cancelled: new Error("runner stopped during the map check"),
+			events: [] as TestmintEvent[],
+		}),
+		exercise: ({ runner, cancelled, events }) =>
+			runAttempt(
+				{
+					signal: runner.signal,
 					cancellation: "respect-runner",
 					sink: { emit: (event) => void events.push(event) },
-				}),
+				},
+				{
+					setup: () => "Misty Isle",
+					exercise: (map) => map,
+					verify: (map) => {
+						runner.abort(cancelled);
+						expect(map).toBe("Misty Isle");
+					},
+					teardown: (_, { signal }) => signal.throwIfAborted(),
+				},
 			),
 		verify: (outcome, { cancelled, events }) => {
 			expect(failureOf(outcome)).toBe(cancelled);
@@ -301,61 +302,51 @@ test(
 	}),
 );
 
-for (const { title, interrupted } of [
+for (const { title, interrupted, primary } of [
 	{
 		title: "a rejected verification keeps its error when the runner cancels",
 		interrupted: "verify",
+		primary: "mismatch",
 	},
 	{
 		title: "cancellation during cleanup precedes the close error",
 		interrupted: "teardown",
+		primary: "cancelled",
 	},
-]) {
+] as const) {
 	test(
 		title,
 		mint({
-			setup: () => {
-				const runner = new AbortController();
-				const cancelled = new Error("timeout");
-				const mismatch = new Error("missing island");
-				const closeFailed = new Error("page disconnected");
-				const scenario = validateDefinition({
-					setup: () => "Misty Isle",
-					exercise: (map) => map,
-					verify: async () => {
-						if (interrupted === "verify") {
-							runner.abort(cancelled);
-							throw mismatch;
-						}
+			setup: () => ({
+				runner: new AbortController(),
+				cancelled: new Error("timeout"),
+				mismatch: new Error("missing island"),
+				closeFailed: new Error("page disconnected"),
+			}),
+			exercise: ({ runner, cancelled, mismatch, closeFailed }) =>
+				runAttempt(
+					{ signal: runner.signal, cancellation: "respect-runner" },
+					{
+						setup: () => "Misty Isle",
+						exercise: (map) => map,
+						verify: async () => {
+							if (interrupted === "verify") {
+								runner.abort(cancelled);
+								throw mismatch;
+							}
+						},
+						teardown: () => {
+							if (interrupted === "teardown") runner.abort(cancelled);
+							throw closeFailed;
+						},
 					},
-					teardown: () => {
-						if (interrupted === "teardown") runner.abort(cancelled);
-						throw closeFailed;
-					},
-				});
-				return {
-					scenario,
-					signal: runner.signal,
-					cancelled,
-					mismatch,
-					closeFailed,
-				};
-			},
-			exercise: ({ scenario, signal }) =>
-				captureOutcome(() =>
-					executeDefinition(scenario, {
-						signal,
-						cancellation: "respect-runner",
-					}),
 				),
-			verify: (outcome, { mismatch, cancelled, closeFailed }) => {
-				const failure = failureOf(outcome);
-				if (!(failure instanceof AggregateError)) throw failure;
-				expect(failure.errors).toHaveLength(2);
-				expect(failure.errors[0]).toBe(
-					interrupted === "verify" ? mismatch : cancelled,
+			verify: (outcome, errors) => {
+				expectFailuresInOrder(
+					failureOf(outcome),
+					errors[primary],
+					errors.closeFailed,
 				);
-				expect(failure.errors[1]).toBe(closeFailed);
 			},
 		}),
 	);

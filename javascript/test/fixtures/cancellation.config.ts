@@ -5,7 +5,7 @@ export default defineConfig(({ mode }) => ({
 	test: { include: ["test/fixtures/cancellation.case.ts"] },
 	plugins: [
 		testmintsVitest({
-			cancellation: "respect-runner",
+			...(mode === "default" ? {} : { cancellation: "respect-runner" }),
 			reporting: mode === "record",
 			outputDir: process.env.TESTMINTS_VITEST_OUTPUT ?? ".testmints-fixture",
 		}),
