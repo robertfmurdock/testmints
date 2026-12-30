@@ -19,14 +19,15 @@ someone enjoy or remember the point.
   entry quoting his words verbatim. Keep context and interpretation separate
   from the quote. Link the resulting guidance or note what remains open.
 - For documentation, verify changed links and anchors, check examples against
-  the supported API and follow the surrounding style. Keep repository process
-  in this file and `agents.d/`. The distributed skill, README and user guides
-  have their own audiences. Change them only when the task includes them.
+  the supported API and follow the surrounding style. Omit counts that change
+  as the project grows unless the number matters to the reader. Keep repository
+  process in this file and `agents.d/`. The distributed skill, README and user
+  guides have their own audiences. Change them only when the task includes them.
 
 # Work cards
 
 For JavaScript work, also read [the package guidance](javascript/AGENTS.md).
-Use the root MINT queue for both languages. Run `./gradlew :javascript:check` for
+Use the root MINT queue. Run `./gradlew :javascript:check` for
 the focused suite and follow the [npm release guide](javascript/docs/publishing.md).
 
 For substantive work, use the [Work Cards skill](.agents/skills/work-cards/SKILL.md)

@@ -152,7 +152,7 @@ An essay about an attempt to embed those priorities in the test code itself.
 
 ## Build and test
 
-Run `./gradlew assemble check` at the repository root for both languages.
+Run `./gradlew assemble check` at the repository root.
 See the JavaScript guide for [package checks](javascript/README.md#development)
 and [which releases go to npm](javascript/README.md#versions).
 
@@ -180,8 +180,8 @@ point to the original checkout.
 
 ## Agent skill
 
-The [TestMints skill](skills/testmints/SKILL.md) covers writing and reviewing tests in both
-languages. It includes separate references for Kotlin and JavaScript.
+The [TestMints skill](skills/testmints/SKILL.md) covers writing and reviewing tests.
+It includes references for Kotlin and JavaScript.
 
 - In Codex, ask `$skill-installer` to install
   [the skill folder from GitHub](https://github.com/robertfmurdock/testmints/tree/master/skills/testmints).

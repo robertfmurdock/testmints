@@ -54,8 +54,10 @@ Keep the integration example that proves the wiring works.
 
 ### Shared behavior and runner integration
 
-When adding a runner, ask what it needs to supply for the existing feature
-to work. Keep as much behavior as possible in shared code. If each adapter
+If we added another testing environment, which examples would we have
+to write again, and why?
+
+Keep as much behavior as possible in shared code. If each adapter
 makes the same decision, move that decision to a common owner and write
 the feature examples there. A shared suite can run on every supported target.
 

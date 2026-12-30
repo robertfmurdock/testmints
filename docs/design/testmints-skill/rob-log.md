@@ -87,3 +87,13 @@ mints and validation across runners.
 The [repository testing guide](../../../agents.d/context/TESTING.md#shared-behavior-and-runner-integration)
 applies this to where TestMints implements a decision and where its examples
 belong. A common suite can still run on every supported target.
+
+## 2026-12-30 — Another testing environment
+
+RoB corrected the wording of a review question about adding a runner.
+
+> added /another/. the fewer places in documentation we hardcode the number of things, the better.
+
+The [review question](../../../agents.d/context/TESTING.md#shared-behavior-and-runner-integration)
+now works as the set of targets grows. The [documentation guidance](../../../AGENTS.md)
+keeps counts when the number itself matters.

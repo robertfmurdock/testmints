@@ -1,7 +1,7 @@
 # Publishing Testmints
 
 [Build](../../.github/workflows/main.yml) calls the root Gradle `release` task on master.
-Tagger selects one stable version for both implementations. For example,
+Tagger selects a shared release version. For example,
 a Kotlin change can release 12.8.5 while npm stays on 0.0.20. A changed package at 12.8.6 goes straight to 12.8.6.
 Branches and snapshots never publish npm packages.
 
@@ -13,11 +13,11 @@ Run these commands at the repository root to rehearse without publishing.
 ```
 
 Before tagging, the [tarball check](../scripts/verify-release-package.mjs)
-installs the candidate into three separate projects. Each compiles and runs
+installs the candidate into isolated projects. Each compiles and runs
 a [TypeScript consumer](../scripts/consumers). The executor, saved-run reader
-and CLI need neither runner. The Vitest and Playwright Test projects each
+and CLI run without a runner. The Vitest and Playwright Test projects each
 install just their own runner. Check the consumer's dependency tree first
-if verification reports an unexpected runner. Installing both together
+if verification reports an unexpected runner. Installing every runner together
 would hide a required peer that npm added automatically.
 
 For a stable version, `./gradlew release -Pversion="$TAGGER_VERSION"`
