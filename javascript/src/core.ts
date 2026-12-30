@@ -236,6 +236,10 @@ export interface TemplateBinding {
 	extend: (options: unknown) => TemplateBinding;
 }
 
+/**
+ * A snapshot from {@link validateDefinition}. A plain object can also
+ * satisfy this type without ever passing validation.
+ */
 export type ValidatedDefinition<Input, Output> = Readonly<
 	TestmintDefinition<Input, Output>
 >;
@@ -300,6 +304,12 @@ function optionalCallback(
 	return (...arguments_) => callback(...arguments_);
 }
 
+/**
+ * Use a plain object. Validation checks its own enumerable string keys
+ * and required callbacks before setup runs. A runner can validate at
+ * registration and reuse the returned snapshot for each attempt.
+ * Callbacks run as ordinary functions without a `this` receiver.
+ */
 export function validateDefinition<Input, Output>(
 	candidate: TestmintDefinition<Input, Output>,
 ): ValidatedDefinition<Input, Output>;
@@ -860,6 +870,11 @@ async function skipPhase(
 	});
 }
 
+/**
+ * Run one attempt with the result of {@link validateDefinition}.
+ * Passing a raw definition bypasses validation and can silently skip
+ * a misspelled teardown.
+ */
 export async function executeDefinition<Input, Output>(
 	definition: ValidatedDefinition<Input, Output>,
 	options: ExecuteOptions = {},

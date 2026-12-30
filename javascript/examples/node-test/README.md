@@ -1,7 +1,7 @@
 # One mint in a Node suite
 
 Fish & Chips Island needs an ampersand on the chart and `&amp;` in the exported SVG.
-[The two tests](charts.mjs) start from the same chart. The first uses plain
+[The tests](charts.mjs) start from the same chart. The label test uses plain
 `node:test`. The export test uses a mint and prints a diagnostic after each phase.
 
 From the repository's `javascript/` directory with dependencies installed, run
@@ -19,6 +19,19 @@ standalone `playwright` package with its Chromium installed, and
 nor Vitest. The executor comes from the package root. The `/node` entry point
 reads saved runs.
 
+## Why validate before execution?
+
+Suppose setup opens a session and the author spells `teardown` as `tearDown`.
+An object stored in a variable can pass TypeScript's checks because teardown
+is optional. Passing it straight to `executeDefinition` could leave the
+session open even though the test passes.
+
+Use a plain object and keep `validateDefinition` in the [local helper](charts.mjs).
+It catches the [misspelling](../../test/core.test.ts) before setup runs.
+The check for unknown keys misses methods on a class prototype. If your runner
+collects tests before running them, you can validate at collection time
+and reuse the returned definition for each attempt.
+
 ## What does Node see?
 
 Change `&#38;` to `and` in the chart and rerun the filtered command.
@@ -32,9 +45,9 @@ mark the export successful and close the browser while the mint is using it.
 
 ## Who closes the browser?
 
-The suite opens one browser and closes it after both tests. Each test opens
-its own page. Node closes the first through `t.after`. The mint pairs the
-second with its release in `scope.using`, even if loading the chart fails.
+The suite opens a browser and closes it when the suite ends. Each test opens
+its own page. Node closes the label test's page through `t.after`. The export
+test uses `scope.using` to close its page even if loading the chart fails.
 When export and release both reject, Node's spec reporter can show both
 errors in the resulting `AggregateError`.
 

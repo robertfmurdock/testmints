@@ -424,6 +424,33 @@ test(
 	}),
 );
 
+test(
+	"a misspelled teardown on a plain object is rejected before setup opens a session",
+	mint({
+		setup: () => {
+			const calls: string[] = [];
+			const definition = {
+				setup: () => {
+					calls.push("open session");
+					return "Ada";
+				},
+				exercise: (member: string) => member.toUpperCase(),
+				verify: (name: string) => expect(name).toBe("ADA"),
+				tearDown: () => calls.push("close session"),
+			};
+			return { definition, calls };
+		},
+		exercise: ({ definition }) =>
+			captureOutcome(() => executeDefinition(validateDefinition(definition))),
+		verify: (outcome, { calls }) => {
+			expect(calls).toEqual([]);
+			expect(failureOf(outcome)).toEqual(
+				new TypeError("Unknown Testmint definition key: tearDown"),
+			);
+		},
+	}),
+);
+
 function validateUnknown(candidate: unknown) {
 	// JavaScript callers can pass any value; this suite verifies the runtime boundary.
 	// @ts-expect-error The public TypeScript API correctly refuses unknown input.
@@ -451,11 +478,6 @@ for (const { mistake, definition, message } of [
 		mistake: "missing verification",
 		definition: { setup: complete.setup, exercise: complete.exercise },
 		message: "Testmint definition requires a callable verify phase.",
-	},
-	{
-		mistake: "a misspelled extra phase",
-		definition: { ...complete, verfiy: complete.verify },
-		message: "Unknown Testmint definition key: verfiy",
 	},
 	{
 		mistake: "a non-callable teardown",
