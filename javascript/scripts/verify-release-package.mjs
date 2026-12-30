@@ -1,5 +1,6 @@
+import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
@@ -14,69 +15,97 @@ if (version === undefined || !/^\d+\.\d+\.\d+$/.test(version)) {
 	throw new Error("RELEASE_VERSION must be a stable semantic version.");
 }
 
-const directory = await mkdtemp(resolve(tmpdir(), "testmints-consumer-"));
-try {
-	await exec("npm", [
-		"install",
-		"--ignore-scripts",
-		"--no-package-lock",
-		"--prefix",
-		directory,
-		resolve(tarball),
-	]);
-	const installed = JSON.parse(
-		await readFile(
-			resolve(
-				directory,
-				"node_modules/@continuous-excellence/testmints-js/package.json",
-			),
-			"utf8",
-		),
-	);
-	if (installed.version !== version)
-		throw new Error("Unexpected installed version");
-	await writeFile(
-		resolve(directory, "verify.mjs"),
-		[
-			'import assert from "node:assert/strict";',
-			'import { executeDefinition, validateDefinition } from "@continuous-excellence/testmints-js";',
-			'import { readRun } from "@continuous-excellence/testmints-js/node";',
-			'assert.equal(typeof readRun, "function");',
-			'import { mint as vitestMint } from "@continuous-excellence/testmints-js/vitest";',
-			'import { mint } from "@continuous-excellence/testmints-js/playwright";',
-			'import TestmintsPlaywrightReporter from "@continuous-excellence/testmints-js/playwright/reporter";',
-			'if (typeof executeDefinition !== "function" || typeof vitestMint !== "function" || typeof mint !== "function" || typeof TestmintsPlaywrightReporter !== "function") {',
-			'  throw new Error("Published exports are unavailable.");',
-			"}",
-			"const calls = [];",
-			"await executeDefinition(validateDefinition({",
-			"  setup: async ({ scope }) => {",
-			"    await scope.using('consumer resource', () => 21, () => calls.push('release'));",
-			"    calls.push('setup');",
-			"    return 21;",
-			"  },",
-			"  exercise: async (input) => { calls.push('exercise'); return input * 2; },",
-			"  verify: (output) => { assert.equal(output, 42); calls.push('verify'); },",
-			"  teardown: () => { calls.push('teardown'); },",
-			"}));",
-			"assert.deepEqual(calls, ['setup', 'exercise', 'verify', 'teardown', 'release']);",
-		].join("\n"),
-	);
-	await exec(process.execPath, [resolve(directory, "verify.mjs")], {
-		cwd: directory,
+const { packages } = JSON.parse(await readFile("package-lock.json", "utf8"));
+
+await verifyConsumer("core", [], async (run) => {
+	await run(process.execPath, ["consumer.test.mjs"]);
+	await assert.rejects(run("node_modules/.bin/testmints", []), {
+		code: 2,
+		stderr: /testmints inspect/,
 	});
+});
+await verifyConsumer("vitest", ["vitest"], (run) =>
+	run("node_modules/.bin/vitest", [
+		"run",
+		"--config",
+		"vitest.config.mjs",
+		"consumer.test.mjs",
+	]),
+);
+await verifyConsumer("playwright", ["@playwright/test"], (run) =>
+	run("node_modules/.bin/playwright", [
+		"test",
+		"--config",
+		"playwright.config.mjs",
+		"consumer.test.mjs",
+	]),
+);
+
+function lockedVersion(name) {
+	return `${name}@${packages[`node_modules/${name}`].version}`;
+}
+
+async function verifyConsumer(name, runners, check) {
+	const directory = await mkdtemp(resolve(tmpdir(), `testmints-${name}-`));
+	const run = (file, args) => exec(file, args, { cwd: directory });
 	try {
-		await exec(resolve(directory, "node_modules", ".bin", "testmints"), []);
-		throw new Error(
-			"The Testmints CLI unexpectedly succeeded without arguments.",
+		await run("npm", [
+			"install",
+			"--ignore-scripts",
+			"--prefer-offline",
+			"--no-audit",
+			"--no-fund",
+			resolve(tarball),
+			...["@types/node", ...runners].map(lockedVersion),
+		]);
+		const installed = JSON.parse(
+			await readFile(resolve(directory, "package-lock.json"), "utf8"),
+		).packages;
+		assert.equal(
+			installed["node_modules/@continuous-excellence/testmints-js"]?.version,
+			version,
 		);
-	} catch (error) {
-		const detail = error;
-		if (typeof detail !== "object" || detail === null || !("code" in detail))
-			throw error;
-		if (detail.code !== 2) throw error;
+		const paths = Object.keys(installed);
+		const installedRunners = ["vitest", "@playwright/test"].filter((runner) =>
+			paths.some((path) => path.endsWith(`node_modules/${runner}`)),
+		);
+		assert.deepEqual(
+			installedRunners,
+			runners,
+			`Unexpected runners in ${name} consumer`,
+		);
+
+		await copyFile(
+			`scripts/consumers/${name}.mts`,
+			resolve(directory, "consumer.test.mts"),
+		);
+		const sources = ["consumer.test.mts"];
+		if (runners.length) {
+			const config = `${name}.config.mts`;
+			await copyFile(`scripts/consumers/${config}`, resolve(directory, config));
+			sources.push(config);
+		}
+		await run(resolve("node_modules/.bin/tsc"), [
+			"--strict",
+			"--module",
+			"nodenext",
+			"--types",
+			"node",
+			...sources,
+		]);
+		await check(run);
+		if (runners.length) {
+			const [recording] = await readdir(resolve(directory, ".testmints"));
+			const { stdout } = await run("node_modules/.bin/testmints", [
+				"inspect",
+				`.testmints/${recording}`,
+			]);
+			assert.match(stdout, /verify.*passed/);
+		}
+		console.log(
+			`Verified @continuous-excellence/testmints-js@${version} with ${name}.`,
+		);
+	} finally {
+		await rm(directory, { recursive: true, force: true });
 	}
-	console.log(`Verified @continuous-excellence/testmints-js@${version}.`);
-} finally {
-	await rm(directory, { recursive: true, force: true });
 }

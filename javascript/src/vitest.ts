@@ -1,7 +1,7 @@
 import { threadId } from "node:worker_threads";
-import type { Plugin } from "vite";
 import type { TestContext, TestFunction } from "vitest";
 import { inject } from "vitest";
+import type { Plugin } from "vitest/config";
 
 import {
 	type AttemptOnlyMintTemplateOptions,

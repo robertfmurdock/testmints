@@ -12,9 +12,16 @@ Run these commands at the repository root to rehearse without publishing.
 ./gradlew :javascript:verifyRelease -Pversion=12.8.5
 ```
 
-For a stable version, `./gradlew release -Pversion="$TAGGER_VERSION"` verifies
-the npm tarball with an isolated consumer install before tagging. Gradle
-attaches that tarball to the GitHub release. Once GitHub publication succeeds,
+Before tagging, the [tarball check](../scripts/verify-release-package.mjs)
+installs the candidate into three separate projects. Each compiles and runs
+a [TypeScript consumer](../scripts/consumers). The executor, saved-run reader
+and CLI need neither runner. The Vitest and Playwright Test projects each
+install just their own runner. Check the consumer's dependency tree first
+if verification reports an unexpected runner. Installing both together
+would hide a required peer that npm added automatically.
+
+For a stable version, `./gradlew release -Pversion="$TAGGER_VERSION"`
+attaches the verified tarball to the GitHub release. Once GitHub publication succeeds,
 Gradle runs the applicable registry publishers. npm delivery checks that the
 remote tag identifies the tested master commit and the tarball matches
 the GitHub asset's SHA-256 digest.

@@ -36,6 +36,12 @@ The npm package `@continuous-excellence/testmints-js` supplies a runner-independ
 Vitest and Playwright Test adapters, and opt-in local phase streams. Keep your usual assertions.
 Cancellation depends on the runner. Task groups and other adapters are unavailable.
 
+The executor, the `/node` reader and the `testmints` CLI work without either
+runner. For `/vitest`, install `vitest`. For `/playwright` and its reporter,
+install `@playwright/test`. Both are [optional peers](https://github.com/robertfmurdock/testmints/blob/master/javascript/package.json).
+If your suite already drives a browser with the standalone `playwright`
+library, you can keep using it without adding Playwright Test.
+
 `mint` validates the complete definition when the test file is collected, while keeping Vitest's
 `test` or `it` call visible to test explorers and source scanners. When an explicit callback is
 clearer—for example, in a parameterized test—use `runMint(definition, context)` inside the Vitest

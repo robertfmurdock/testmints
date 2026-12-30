@@ -91,7 +91,6 @@ export async function compileExample<Report = unknown>(
 			"install",
 			"--offline",
 			"--ignore-scripts",
-			"--legacy-peer-deps",
 			"--no-audit",
 			"--no-fund",
 			resolve(staging, stdout.trim()),
