@@ -12,7 +12,7 @@ plugins.withType<YarnPlugin> {
         resolution("**/mocha/diff", "^8.0.3")
         resolution("**/mocha/glob", "^14.0.6")
         resolution("**/mocha/js-yaml", "^4.3.2")
-        resolution("**/mocha/minimatch", "^11.0.8")
+        resolution("**/minimatch", "^11.0.25")
     }
 
     val resolutions = extensions.getByType<YarnRootEnvSpec>().resolutions.map { entries ->

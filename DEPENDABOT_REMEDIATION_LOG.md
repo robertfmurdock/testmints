@@ -21,8 +21,9 @@ graph. [Dependabot baseline](https://github.com/robertfmurdock/testmints/securit
 | Bouncy Castle provider | 1.84 in Kotlin's publishing helpers | 1.87 on Kotlin's publishing helper classpath | 68, 69 |
 
 The [JS test convention](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/js-test-dependencies.gradle.kts)
-applies Yarn resolutions under Mocha and records them as an input to Kotlin's
-generated root package manifest. Kotlin's Mocha 11.8.0 runner and reporter stay
+applies Yarn resolutions under Mocha and across both paths to minimatch.
+It records them as an input to Kotlin's generated root package manifest.
+Kotlin's Mocha 11.8.0 runner and reporter stay
 in place because TOOL-72 found a reporter startup failure with Mocha 12.
 The production JS workspaces do not declare Mocha. Remove each resolution once
 Kotlin's bundled test runner resolves a version outside the affected ranges.
@@ -33,8 +34,8 @@ The [wrapper update workflow](.github/workflows/update-gradle-wrapper.yml)
 passes the official distribution checksum to Gradle's wrapper task, then
 validates the generated wrapper JAR and checksum before opening a PR.
 The [multiplatform convention](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/multiplatform.gradle.kts)
-applies the OpenTelemetry override only to the Swift Export worker. Remove the
-override once Kotlin's worker brings OpenTelemetry API 1.67.0 or newer.
+applies the OpenTelemetry override to the Swift Export worker and ktlint.
+Review each path independently.
 The [publication signing convention](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/publication-signing.gradle.kts)
 upgrades Bouncy Castle 1.84 in Kotlin's
 `kotlinBouncyCastleConfiguration`. This configuration supplies Kotlin's
@@ -54,7 +55,9 @@ gh api repos/robertfmurdock/testmints/dependabot/alerts/68 --jq '.security_vulne
 
 | Override | When it can be removed |
 | --- | --- |
-| [Mocha Yarn resolutions](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/js-test-dependencies.gradle.kts) | A fresh resolution without the rule keeps `serialize-javascript` at 7.1.3 or newer, `diff` at 8.0.3 or newer, `glob` at 14.0.6 or newer, `minimatch` at 11.0.8 or newer, and `js-yaml` at 4.3.2 or newer, or drops the affected packages. Also check every remaining `cross-spawn` and `brace-expansion` entry against the advisory ranges. Kotlin's reporter must start and preserve the test results. |
+| [Mocha Yarn resolutions](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/js-test-dependencies.gradle.kts) | A fresh resolution without the rule keeps `serialize-javascript` at 7.1.3 or newer, `diff` at 8.0.3 or newer, `glob` at 14.0.6 or newer, `minimatch` at 11.0.25 or newer, and `js-yaml` at 4.3.2 or newer, or drops the affected packages. Also check every remaining `cross-spawn` and `brace-expansion` entry against the advisory ranges. Kotlin's reporter must start and preserve the test results. |
+| [Node plugin Jackson platform](javascript/build.gradle.kts) | The plugin classpath independently resolves Jackson core and databind outside the reported ranges (2.18.11 or newer on the 2.18 line), or drops them. |
+| [ktlint rules](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/multiplatform.gradle.kts) | Remove each rule separately when ktlint drops the dependency or selects a patched version itself. Check for Guava 33.7.2-jre or newer, OpenTelemetry API and context 1.67.0 or newer and `at.yawk.lz4:lz4-java` 1.11.4 or newer. No release under `org.lz4` covers all eight alerts. |
 | [Swift Export OpenTelemetry rule](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/multiplatform.gradle.kts) | Without the rule, the Swift Export worker resolves OpenTelemetry API 1.67.0 or newer with its matching context version, or drops OpenTelemetry. |
 | [Kotlin publishing helper rule](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/publication-signing.gradle.kts) | Without the rule, Kotlin's publishing helpers resolve `bcprov-jdk18on` 1.85 or newer with the matching Bouncy Castle modules, or drop the affected dependency. |
 
@@ -69,10 +72,12 @@ results with a run using the overrides on the same checkout. If all Yarn
 resolutions can go, remove the JS test convention and its two applications.
 The root lock refresh task still serves the regular dependency update workflow.
 
-For the Gradle rules, remove the candidate block and check the worker and
-publishing classpaths before running the composite checks:
+For the Gradle rules, remove the candidate block and check the affected
+classpaths before running the composite checks:
 
 ```sh
+./gradlew :javascript:buildEnvironment
+./gradlew :libraries:standard:dependencies --configuration ktlint
 ./gradlew :libraries:standard:dependencyInsight --configuration swiftExportClasspathResolvable --dependency io.opentelemetry
 ./gradlew :plugins-test:mint-action-test:dependencyInsight --configuration swiftExportClasspathResolvable --dependency io.opentelemetry
 ./gradlew :libraries:action:dependencyInsight --configuration kotlinBouncyCastleConfiguration --dependency org.bouncycastle
@@ -132,3 +137,22 @@ and [follow-up Gradle submission](https://github.com/robertfmurdock/testmints/ac
 ```sh
 gh api --paginate 'repos/robertfmurdock/testmints/dependabot/alerts?state=open&per_page=100'
 ```
+
+## December 30 follow-up
+
+[GitHub](https://github.com/robertfmurdock/testmints/security/dependabot) reported
+27 alerts on `6b7d2a9`. The local Gradle snapshot and Kotlin/JS locks show
+the following changes.
+
+| Alerts | Path | Before | After |
+| --- | --- | --- | --- |
+| 104–117 | Gradle Node plugin → Jackson core and databind | 2.14.2 | 2.18.13 |
+| 95–102 | ktlint → Kotlin analysis → LZ4 | org.lz4 1.7.1 | at.yawk.lz4 1.17.1 |
+| 103 | ktlint → Kotlin analysis → Guava | 33.3.1-jre | 33.7.2-jre |
+| 50, 78 | ktlint → Kotlin analysis → OpenTelemetry API | 1.41.0 | 1.67.0 |
+| 118, 119 | Mocha and glob → minimatch | 11.0.11 | 11.0.31 |
+
+The Swift Export rule still worked. The older OpenTelemetry version arrived
+through ktlint. Raising only Mocha's direct minimatch floor left glob's
+locked copy at 11.0.11, so the Yarn rule covers both paths. Check GitHub
+again after the default branch and Gradle submission update.
