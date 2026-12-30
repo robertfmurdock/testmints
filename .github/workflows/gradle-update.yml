@@ -10,6 +10,8 @@ on:
         default: "1"
 jobs:
   create-update-branch:
+    permissions:
+      contents: read
     name: "Create Update Branch"
     if: github.ref == 'refs/heads/master'
     concurrency: dependency-update

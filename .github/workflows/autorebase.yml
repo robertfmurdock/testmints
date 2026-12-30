@@ -9,6 +9,7 @@ on:
 
 jobs:
   auto-rebase:
+    permissions: {}
     name: AutoRebase
     runs-on: ubuntu-latest
     steps:
