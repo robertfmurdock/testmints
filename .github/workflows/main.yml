@@ -23,6 +23,7 @@ jobs:
     concurrency:
       group: ${{ github.ref }}-linux
     env:
+      FINGERPRINT_MATCHES_PREVIOUS: "false"
       GH_TOKEN: ${{ secrets.TESTMINTS_PAT }}
       GITHUB_TOKEN: ${{ secrets.TESTMINTS_PAT }}
       ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
@@ -75,25 +76,22 @@ jobs:
         run: |
           ./gradlew :javascript:npmInstall
           javascript/node_modules/.bin/playwright install-deps chromium
+      - name: Prepare Fingerprint until 5.29.0 reaches the Plugin Portal
+        if: github.event_name == 'push'
+        run: |
+          repository=$(mktemp -d "$RUNNER_TEMP/fingerprint.XXXXXX")
+          cd "$repository"
+          gh release download 5.29.0 --repo robertfmurdock/ze-great-tools --pattern central.zip
+          echo "e4f22031736ebef7a49138b6eb14f1725b09e26e81074cb583e8c15bb5d6c6ca  central.zip" | sha256sum -c -
+          unzip -q central.zip 'com/zegreatrob/tools/fingerprint/*' 'com/zegreatrob/tools/fingerprint-plugin/*'
+          echo "FINGERPRINT_REPOSITORY=$repository" >> "$GITHUB_ENV"
       - name: Check Fingerprint 🔨
         if: github.event_name == 'push'
         continue-on-error: true
         run: |
-          export PREVIOUS_VERSION=$(./gradlew previousVersion -q)
-          gh release download "$PREVIOUS_VERSION" -p "aggregate-fingerprint.txt" -O build/prev-aggregate-fingerprint.txt || true
-          ./gradlew -q compareAggregateFingerprints \
-            -Pversion=$PREVIOUS_VERSION \
-            -PfingerprintCompareToFile=build/prev-aggregate-fingerprint.txt \
-            && echo "FINGERPRINT_MATCHES_PREVIOUS=true" >> "$GITHUB_ENV" \
-            || echo "FINGERPRINT_MATCHES_PREVIOUS=false" >> "$GITHUB_ENV"
-      - name: Diff Fingerprint Manifest 📂
-        if: ${{ env.FINGERPRINT_MATCHES_PREVIOUS == 'false' }}
-        continue-on-error: true
-        run: |
-          export PREVIOUS_VERSION=$(./gradlew previousVersion -q)
-          gh release download "$PREVIOUS_VERSION" -p "aggregate-fingerprint-manifest.log" -O build/prev-aggregate-fingerprint-manifest.log || true
-          diff -u build/prev-aggregate-fingerprint-manifest.log build/aggregate-fingerprint-manifest.log \
-            && echo "UNEXPECTED: aggregate log matches release $PREVIOUS_VERSION"
+          PREVIOUS_VERSION=$(./gradlew previousVersion -q)
+          ./gradlew -I gradle/ci-fingerprint.gradle -q --continue -Pversion="$PREVIOUS_VERSION" \
+            :compareRelease --github --reports=all --export-match
       - name: Generate Version 🔢
         if: github.event_name == 'push'
         run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=${{ env.FINGERPRINT_MATCHES_PREVIOUS }} --scan
@@ -118,7 +116,7 @@ jobs:
       - name: Release 🙏
         if: github.event_name == 'push'
         run: |
-          ./gradlew release \
+          ./gradlew -I gradle/ci-fingerprint.gradle release \
           -Pversion=${{ env.TAGGER_VERSION }} \
           -Pgradle.publish.key=${{ secrets.GRADLE_PUBLISH_KEY }} \
           -Pgradle.publish.secret=${{ secrets.GRADLE_PUBLISH_SECRET }} \
