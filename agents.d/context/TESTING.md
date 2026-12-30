@@ -52,6 +52,20 @@ reporter alongside the user's own. If every result variation requires
 a plugin configuration, consider [separating the decision from the wiring](../../javascript/docs/rob-log.md#2026-12-25--subsystem-design-and-testability).
 Keep the integration example that proves the wiring works.
 
+### Shared behavior and runner integration
+
+When adding a runner, ask what it needs to supply for the existing feature
+to work. Keep as much behavior as possible in shared code. If each adapter
+makes the same decision, move that decision to a common owner and write
+the feature examples there. A shared suite can run on every supported target.
+
+For example, the [executor tests](../../javascript/test/core.test.ts) show
+that a failed download skips verification and still releases the session.
+What could break while those tests stay green? Playwright could lose the
+failure on its native step. Keep [that example](../../javascript/test/playwright.test.ts)
+in Playwright. Before repeating a scenario for another target, name the
+mistake only that integration could reveal.
+
 ## Choose an observation that survives the mistake
 
 Use the parts of TestMints we've already established to test the next part.

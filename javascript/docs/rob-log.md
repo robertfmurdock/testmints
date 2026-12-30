@@ -130,3 +130,14 @@ The reporter examples used to construct a Vite configuration to reach a decision
 test result. Extracting the reporter made its inputs visible and let the examples call it
 directly. Hiding the configuration in a helper would have left that dependency in place.
 See [treat hard-to-write tests as design feedback](../../agents.d/context/TESTING.md#treat-hard-to-write-tests-as-design-feedback).
+
+## 2026-12-30 — Sharing features across runners
+
+While reviewing the Node recipe alongside Vitest and Playwright, RoB described
+the goal for the JavaScript implementation.
+
+> makes sense to me. my objective would be to make as much code as possible unified for all testing environments, with minimal adaptation to particulars. that way we don't have to repeat a ton of feature tests for every type of target
+
+The [shared testing guide](../../agents.d/context/TESTING.md#shared-behavior-and-runner-integration)
+applies this to the executor and its adapters. The [package conventions](project-philosophy.md#own-the-lifecycle-honestly)
+describe which parts of the lifecycle each owns.

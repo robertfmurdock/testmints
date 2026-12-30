@@ -76,3 +76,14 @@ should stay local.
 The [shared testing guide](../../../agents.d/context/TESTING.md#the-bar-is-9-out-of-10)
 now applies the same 9/10 standard for readability and communicating the
 feature to every TestMints suite. New or reworked suites get a fresh reader.
+
+## 2026-12-30 — Shared behavior across testing environments
+
+After the JavaScript adoption work, we discussed cancellation, configured
+mints and validation across runners.
+
+> makes sense to me. my objective would be to make as much code as possible unified for all testing environments, with minimal adaptation to particulars. that way we don't have to repeat a ton of feature tests for every type of target
+
+The [repository testing guide](../../../agents.d/context/TESTING.md#shared-behavior-and-runner-integration)
+applies this to where TestMints implements a decision and where its examples
+belong. A common suite can still run on every supported target.
