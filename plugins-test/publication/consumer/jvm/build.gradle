@@ -1,0 +1,4 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm'
+    id 'com.zegreatrob.testmints.logs.mint-logs'
+}

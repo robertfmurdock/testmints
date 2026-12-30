@@ -22,3 +22,7 @@ if (providers.gradleProperty('childMode').isPresent()) {
     include 'child'
     rootProject.buildFileName = 'deferred.gradle'
 }
+if (providers.gradleProperty('mintLogs').isPresent()) {
+    rootProject.buildFileName = 'mint-logs.gradle'
+    include 'jvm'
+}

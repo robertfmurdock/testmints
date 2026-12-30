@@ -10,7 +10,7 @@ if (hasProperty('withBom')) {
     }
 }
 
-tasks.register('verifyAction') {
+tasks.register('verifyActionResolvedClasspaths') {
     dependsOn 'compileKotlinJvm'
     doLast {
         def resolved = { name ->

@@ -34,6 +34,14 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+val mintLogs = dependencies.constraints.add("runtimeOnly", "com.zegreatrob.testmints:mint-logs:$version")
+
+tasks.named<Copy>("copyTemplates") {
+    val coordinate = "${mintLogs.group}:${mintLogs.name}:${mintLogs.version}"
+    inputs.property("mintLogs", coordinate)
+    filter<org.apache.tools.ant.filters.ReplaceTokens>("tokens" to mapOf("mint-logs" to coordinate))
+}
+
 val fixtureBuildInputs = listOf(".", "../libraries", "../convention-plugins").map { buildPath ->
     rootProject.fileTree(buildPath) {
         include("**/src/**", "**/*.gradle.kts", "**/gradle.properties", "**/gradle/*.toml", "**/kotlin-js-store/**")

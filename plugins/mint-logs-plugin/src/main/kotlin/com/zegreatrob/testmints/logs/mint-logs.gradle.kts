@@ -27,7 +27,7 @@ pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
         systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
     }
     dependencies {
-        "testImplementation"("com.zegreatrob.testmints:mint-logs:${PluginVersions.bomVersion}")
+        "testImplementation"(PluginVersions.mintLogs)
     }
 }
 
@@ -49,7 +49,7 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
         }
 
         dependencies {
-            hooksConfiguration("com.zegreatrob.testmints:mint-logs:${PluginVersions.bomVersion}")
+            hooksConfiguration(PluginVersions.mintLogs)
         }
 
         val extractMintLogsHooks = tasks.register<Sync>("extractMintLogsHooks") {
@@ -72,7 +72,7 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 applyMochaSettings(compilation, target)
             }
             defaultSourceSet.dependencies {
-                implementation("com.zegreatrob.testmints:mint-logs:${PluginVersions.bomVersion}")
+                implementation(PluginVersions.mintLogs)
             }
         }
     }
@@ -80,7 +80,7 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
     kotlin.targets.matching { it.name == "jvm" }.all {
         compilations.named("test") {
             defaultSourceSet.dependencies {
-                implementation("com.zegreatrob.testmints:mint-logs:${PluginVersions.bomVersion}")
+                implementation(PluginVersions.mintLogs)
             }
         }
         tasks.withType<Test>().configureEach {

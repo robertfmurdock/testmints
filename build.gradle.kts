@@ -193,7 +193,7 @@ tasks {
     }
 }
 
-abstract class StageActionPublication : Exec() {
+abstract class StagePluginPublication : Exec() {
     @get:OutputFile
     abstract val repositoryArchive: RegularFileProperty
 
@@ -201,7 +201,7 @@ abstract class StageActionPublication : Exec() {
     abstract val fileOperations: FileSystemOperations
 }
 
-val stageActionPublication = tasks.register<StageActionPublication>("stageActionPublication") {
+val stagePluginPublication = tasks.register<StagePluginPublication>("stagePluginPublication") {
     val scripts = fileTree("plugins-test/publication") {
         include("settings.gradle", "local.gradle", "stage.sh")
     }
@@ -222,9 +222,9 @@ val stageActionPublication = tasks.register<StageActionPublication>("stageAction
     inputs.files(scripts, sources, "gradlew", "gradle/wrapper")
     inputs.property("javaHome", javaHome)
     inputs.property("javaVersion", System.getProperty("java.runtime.version"))
-    repositoryArchive.set(layout.buildDirectory.file("action-repository.zip"))
+    repositoryArchive.set(layout.buildDirectory.file("plugin-repository.zip"))
 
-    // Start both publications in a private workspace with no old artifacts.
+    // Stage both releases in a private workspace with no old artifacts.
     val workspace = temporaryDir
     val operations = fileOperations
     doFirst {
@@ -238,22 +238,22 @@ val stageActionPublication = tasks.register<StageActionPublication>("stageAction
     commandLine("bash", "stage.sh", rootDir.resolve("gradlew"), repositoryArchive.get().asFile)
 }
 
-val publicationFixture = tasks.register<Sync>("prepareActionPublication") {
-    from(zipTree(stageActionPublication.flatMap { it.repositoryArchive }))
+val publicationFixture = tasks.register<Sync>("preparePluginPublication") {
+    from(zipTree(stagePluginPublication.flatMap { it.repositoryArchive }))
     from("plugins-test/publication") { include("consumer/**", "consume.sh", "metadata.py") }
-    into(layout.buildDirectory.dir("action-publication"))
+    into(layout.buildDirectory.dir("plugin-publication"))
     // Remove extra files too, even if the archive and previous outputs are unchanged.
     outputs.upToDateWhen { false }
 }
 
-val checkActionMetadata = tasks.register<Exec>("checkActionMetadata") {
+val checkPluginMetadata = tasks.register<Exec>("checkPluginMetadata") {
     group = "verification"
     dependsOn(publicationFixture)
     workingDir(publicationFixture.map { it.destinationDir })
     commandLine("python3", "metadata.py")
 }
 
-val checkActionConsumer = tasks.register<Exec>("checkActionConsumer") {
+val checkPluginConsumer = tasks.register<Exec>("checkPluginConsumer") {
     group = "verification"
     dependsOn(publicationFixture)
     environment("JAVA_HOME", System.getProperty("java.home"))
@@ -262,5 +262,5 @@ val checkActionConsumer = tasks.register<Exec>("checkActionConsumer") {
 }
 
 tasks.check {
-    dependsOn(checkActionMetadata, checkActionConsumer)
+    dependsOn(checkPluginMetadata, checkPluginConsumer)
 }

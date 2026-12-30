@@ -14,6 +14,8 @@ def pom_edges(path):
 
 def module_edges(path):
     for variant in json.loads(path.read_text())["variants"]:
+        if variant["name"] != "runtimeElements":
+            continue
         for key in ("dependencies", "dependencyConstraints"):
             for dep in variant.get(key, []):
                 version = dep.get("version", {})
@@ -21,7 +23,7 @@ def module_edges(path):
                 yield coordinate, key == "dependencies"
 
 
-def discover(repository, marker, prefer_module):
+def discover(repository, marker, use_module):
     pending = [marker]
     visited = set()
     constraints = set()
@@ -36,7 +38,10 @@ def discover(repository, marker, prefer_module):
         directory = repository / group.replace(".", "/") / name / version
         module = directory / f"{name}-{version}.module"
         pom = directory / f"{name}-{version}.pom"
-        if prefer_module and module.exists():
+        # Marker publications only have a POM. Verify each implementation format independently.
+        if use_module and coordinate != marker:
+            if not module.exists():
+                continue
             edges = module_edges(module)
         elif pom.exists():
             edges = pom_edges(pom)
@@ -48,17 +53,27 @@ def discover(repository, marker, prefer_module):
                 pending.append(target)
             else:
                 constraints.add(target)
-    return visited | constraints
+    return visited, constraints
 
 
-plugin = "com.zegreatrob.testmints.action-mint"
-for release, processor in (("1.4", "1.3"), ("1.6", "1.5")):
+def verify_plugin_constraints(plugin, release, expected_versions):
     marker = plugin, plugin + ".gradle.plugin", release
-    for prefer_module in (False, True):
-        graph = discover(Path("repository"), marker, prefer_module)
-        expected_versions = {"action": "1.0", "action-async": "1.1", "action-annotation": "1.2", "action-processor": processor}
+    for use_module in (False, True):
+        source = "Gradle metadata" if use_module else "POM"
+        dependencies, constraints = discover(Path("repository"), marker, use_module)
         for artifact, expected in expected_versions.items():
-            versions = {v for g, a, v in graph if g == "com.zegreatrob.testmints" and a == artifact and v}
+            module = ("com.zegreatrob.testmints", artifact)
+            versions = {v for g, a, v in constraints if (g, a) == module}
             if versions != {expected}:
-                source = "Gradle metadata" if prefer_module else "POM"
-                raise AssertionError(f"{source} from {marker} expected {artifact} {expected}, found {versions}")
+                raise AssertionError(f"{source} from {marker} expected {artifact} constraint {expected}, found {versions}")
+            if any((g, a) == module for g, a, _ in dependencies):
+                raise AssertionError(f"{source} from {marker} declares a dependency on {artifact}")
+
+
+for release, logs in (("1.4", "1.3"), ("1.6", "1.3.1")):
+    verify_plugin_constraints("com.zegreatrob.testmints.logs.mint-logs", release, {"mint-logs": logs})
+
+for release, processor in (("1.4", "1.3"), ("1.6", "1.5")):
+    verify_plugin_constraints("com.zegreatrob.testmints.action-mint", release, {
+        "action": "1.0", "action-async": "1.1", "action-annotation": "1.2", "action-processor": processor,
+    })
