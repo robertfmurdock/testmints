@@ -107,6 +107,13 @@ passes. For older runs without a final verdict, any recorded failure yields exit
 The Vitest reporter records Testmints phase boundaries and does not inspect assertion libraries,
 capture arbitrary data, or promise cancellation beyond the runner signal passed to active phases.
 
+If a map finishes loading after cancellation, should the export still start?
+The executor can continue to the next phase when a callback returns normally.
+In the [map example](https://github.com/robertfmurdock/testmints/blob/master/javascript/test/cancellation.test.ts),
+exercise checks `signal.throwIfAborted()` after loading and before exporting.
+The page still gets a chance to close with a fresh cleanup signal. If closing
+also fails, the caller can inspect the cancellation and the close error together.
+
 Resources acquired through `scope.using()` survive verification and are released in reverse order,
 including after a failed setup, exercise, or verification.
 
