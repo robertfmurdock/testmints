@@ -49,8 +49,13 @@ major. npm follows stable releases within the major in
 [`packageManager`](../../javascript/package.json). Edit the corresponding pin
 to change majors. Kotlin/JS selects its own runtime.
 
-A fresh Gradle invocation then reads the updated catalogs to regenerate Kotlin's
-Yarn locks. Review the combined diff before merging the single update PR.
+The [convention plugin catalog](../../convention-plugins/gradle/libs.versions.toml)
+supplies the temporary Maven overrides. Its updater keeps those modules on
+their selected major and Guava on the JRE variant. The npm updater refreshes
+the [Kotlin/JS resolution floors](../../convention-plugins/gradle/kotlin-js-resolutions.json)
+within each selected major. A fresh Gradle invocation reads the updated
+catalogs and floors to regenerate both Kotlin Yarn locks. Review the combined
+diff before merging the single update PR.
 
 ## Publication
 

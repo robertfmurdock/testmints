@@ -5,7 +5,7 @@ import groovy.json.JsonSlurper
 buildscript {
     // The Gradle Node plugin 7.1.0 brings Jackson 2.14.2.
     dependencies {
-        classpath(platform("com.fasterxml.jackson:jackson-bom:2.18.13"))
+        classpath(platform(buildTools.jackson.bom))
     }
 }
 

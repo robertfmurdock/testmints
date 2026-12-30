@@ -1,5 +1,6 @@
 import com.zegreatrob.tools.dashboard.MergeJUnitCounts
 import nl.littlerobots.vcu.plugin.versionSelector
+import java.lang.module.ModuleDescriptor.Version
 
 plugins {
     `kotlin-dsl`
@@ -65,9 +66,25 @@ versionCatalogUpdate {
         .readLines()
         .map { it.substringBefore('#').trim() }
         .toSet()
+    // Keep temporary overrides on their selected major and JVM variant.
+    val overrides = listOf(libs.bouncycastle.openpgp, libs.guava, libs.jackson.bom, libs.lz4, libs.opentelemetry.api)
+        .associate { alias ->
+            val dependency = alias.get()
+            val major = dependency.versionConstraint.requiredVersion.substringBefore('.')
+            val suffix = if (dependency.name == "guava") "-jre" else ""
+            dependency.module to Regex("""$major(\.\d+)+$suffix""")
+        }
     versionSelector { versionCandidate ->
-        !rejectRegex.matches(versionCandidate.candidate.version) &&
-            versionCandidate.candidate.displayName !in excludedVersions
+        val candidate = versionCandidate.candidate
+        val allowed = overrides[candidate.moduleIdentifier]
+        val accepted = if (allowed == null) {
+            !rejectRegex.matches(candidate.version)
+        } else {
+            allowed.matches(candidate.version) &&
+                Version.parse(candidate.version.removeSuffix("-jre")) >=
+                Version.parse(versionCandidate.currentVersion.removeSuffix("-jre"))
+        }
+        accepted && candidate.displayName !in excludedVersions
     }
 }
 

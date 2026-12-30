@@ -27,6 +27,18 @@ function latestStable(current, versions) {
 		.at(-1);
 }
 
+function latestNpmVersion(name, current) {
+	const versions = execFileSync(process.execPath, [
+		process.env.npm_execpath,
+		"view",
+		name,
+		"versions",
+		"--json",
+		"--prefer-online",
+	]);
+	return latestStable(current, JSON.parse(versions));
+}
+
 const response = await fetch("https://nodejs.org/dist/index.json", {
 	signal: AbortSignal.timeout(30_000),
 });
@@ -39,19 +51,12 @@ const nodeVersion = latestStable(
 	releases.filter(({ lts }) => lts).map(({ version }) => version.slice(1)),
 );
 const { packageManager } = JSON.parse(readFileSync("package.json", "utf8"));
-const npmVersion = latestStable(
-	packageManager.replace(/^npm@/, ""),
-	JSON.parse(
-		execFileSync(process.execPath, [
-			process.env.npm_execpath,
-			"view",
-			"npm",
-			"versions",
-			"--json",
-			"--prefer-online",
-		]),
-	),
-);
+const npmVersion = latestNpmVersion("npm", packageManager.replace(/^npm@/, ""));
+const yarnFile = "../convention-plugins/gradle/kotlin-js-resolutions.json";
+const floors = JSON.parse(readFileSync(yarnFile, "utf8"));
+for (const [path, current] of Object.entries(floors)) {
+	floors[path] = latestNpmVersion(path.split("/").at(-1), current);
+}
 
 const previousBiome = biomeVersion();
 npm(
@@ -70,6 +75,7 @@ if (packageManager !== `npm@${npmVersion}`) {
 }
 if (nodeVersion !== currentNode)
 	writeFileSync(".node-version", `${nodeVersion}\n`);
+writeFileSync(yarnFile, `${JSON.stringify(floors, null, "\t")}\n`);
 npm("update", "--package-lock-only", "--ignore-scripts");
 
 if (biomeVersion() !== previousBiome) {

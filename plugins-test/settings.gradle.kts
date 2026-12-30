@@ -5,6 +5,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
     versionCatalogs {
+        create("buildTools") { from(files("../convention-plugins/gradle/libs.versions.toml")) }
         create("libs") {
             from(files("../libraries/gradle/libs.versions.toml"))
         }

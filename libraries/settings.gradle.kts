@@ -1,4 +1,7 @@
 dependencyResolutionManagement {
+    versionCatalogs {
+        create("buildTools") { from(files("../convention-plugins/gradle/libs.versions.toml")) }
+    }
     repositories {
         mavenCentral()
     }

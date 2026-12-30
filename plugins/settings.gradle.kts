@@ -2,6 +2,7 @@ rootProject.name = "plugins"
 
 dependencyResolutionManagement {
     versionCatalogs {
+        create("buildTools") { from(files("../convention-plugins/gradle/libs.versions.toml")) }
         create("libraryLibs") {
             from(files("../libraries/gradle/libs.versions.toml"))
         }

@@ -10,9 +10,10 @@ plugins {
 
 // Kotlin's publishing helpers resolve their own Bouncy Castle 1.84.
 configurations.matching { it.name == "kotlinBouncyCastleConfiguration" }.configureEach {
+    val bouncyCastle = buildTool("bouncycastle-openpgp").versionConstraint.requiredVersion
     resolutionStrategy.eachDependency {
         if (requested.group == "org.bouncycastle" && requested.version == "1.84") {
-            useVersion("1.87")
+            useVersion(bouncyCastle)
         }
     }
 }

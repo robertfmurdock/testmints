@@ -55,7 +55,7 @@ gh api repos/robertfmurdock/testmints/dependabot/alerts/68 --jq '.security_vulne
 
 | Override | When it can be removed |
 | --- | --- |
-| [Mocha Yarn resolutions](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/js-test-dependencies.gradle.kts) | A fresh resolution without the rule keeps `serialize-javascript` at 7.1.3 or newer, `diff` at 8.0.3 or newer, `glob` at 14.0.6 or newer, `minimatch` at 11.0.25 or newer, and `js-yaml` at 4.3.2 or newer, or drops the affected packages. Also check every remaining `cross-spawn` and `brace-expansion` entry against the advisory ranges. Kotlin's reporter must start and preserve the test results. |
+| [Mocha Yarn resolutions](convention-plugins/gradle/kotlin-js-resolutions.json) | A fresh resolution without the rule keeps `serialize-javascript` at 7.1.3 or newer, `diff` at 8.0.3 or newer, `glob` at 14.0.6 or newer, `minimatch` at 11.0.25 or newer, and `js-yaml` at 4.3.2 or newer, or drops the affected packages. Also check every remaining `cross-spawn` and `brace-expansion` entry against the advisory ranges. Kotlin's reporter must start and preserve the test results. |
 | [Node plugin Jackson platform](javascript/build.gradle.kts) | The plugin classpath independently resolves Jackson core and databind outside the reported ranges (2.18.11 or newer on the 2.18 line), or drops them. |
 | [ktlint rules](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/multiplatform.gradle.kts) | Remove each rule separately when ktlint drops the dependency or selects a patched version itself. Check for Guava 33.7.2-jre or newer, OpenTelemetry API and context 1.67.0 or newer and `at.yawk.lz4:lz4-java` 1.11.4 or newer. No release under `org.lz4` covers all eight alerts. |
 | [Swift Export OpenTelemetry rule](convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/multiplatform.gradle.kts) | Without the rule, the Swift Export worker resolves OpenTelemetry API 1.67.0 or newer with its matching context version, or drops OpenTelemetry. |
@@ -69,10 +69,14 @@ tracked JS locks in a disposable checkout of the candidate change. Delete
 Inspect both locks, including the paths through `glob` and `minimatch`.
 Run `./gradlew check dashboardTestSummary` and compare the Kotlin/JS test
 results with a run using the overrides on the same checkout. If all Yarn
-resolutions can go, remove the JS test convention and its two applications.
+resolutions can go, remove the JS test convention, its two applications and
+the resolution file along with its npm updater, workflow and fixture references.
 The root lock refresh task still serves the regular dependency update workflow.
 
-For the Gradle rules, remove the candidate block and check the affected
+For the Gradle rules, remove the candidate block. If no other tool needs its
+[catalog entry](convention-plugins/gradle/libs.versions.toml), remove it and
+its [version selector entry](convention-plugins/build.gradle.kts). Keep
+Bouncy Castle for signing while the convention still uses it. Check the affected
 classpaths before running the composite checks:
 
 ```sh

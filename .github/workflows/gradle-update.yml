@@ -37,6 +37,7 @@ jobs:
         run: |
           if [[ -n "$(git ls-files --others --exclude-standard)" ]] ||
              ! git diff --quiet HEAD -- . ':!gradle/libs.versions.toml' \
+               ':!convention-plugins/gradle/kotlin-js-resolutions.json' \
                ':!*/gradle/libs.versions.toml' ':!*/kotlin-js-store/*yarn.lock' ':!javascript/**'; then
             echo "::error::Unexpected files in dependency update."
             exit 1

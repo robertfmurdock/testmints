@@ -37,6 +37,7 @@ dependencies {
 val fixtureBuildInputs = listOf(".", "../libraries", "../convention-plugins").map { buildPath ->
     rootProject.fileTree(buildPath) {
         include("**/src/**", "**/*.gradle.kts", "**/gradle.properties", "**/gradle/*.toml", "**/kotlin-js-store/**")
+        include("**/gradle/kotlin-js-resolutions.json")
         // The fixture supplies its own tests and consumes production code from the included builds.
         exclude("**/build/**", "**/.*/**", "**/src/test/**", "**/src/*Test/**")
     }
