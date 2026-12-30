@@ -160,6 +160,17 @@ export default defineConfig({
 Try the [Playwright dashboard example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/activity/README.md) to compare request starts
 and board renders alongside saved phase durations.
 
+### When should the warning stop the journey?
+
+In [Cape of Lost Saves](https://github.com/robertfmurdock/testmints/blob/master/javascript/test/journey.spec.ts),
+the browser refuses to save a map. The map maker needs to see a warning before
+exporting that same map as XML. The plain Playwright test checks the warning
+before it clicks Export. If the warning is wrong, the test stops there.
+
+Suppose one exercise collected the warning text and then awaited the download.
+If the download failed, verification would never run. The first clue would be
+lost. Keep the two actions and their checks in order when that order matters.
+
 ## Read saved runs from Node
 
 Use the same reader as `testmints inspect` in a standalone TypeScript script. Reading a directory

@@ -56,5 +56,5 @@ that would still be useful if every other proposal were dropped.
   prioritize [installation](../work/MINT-53-runner-peers.md) because it can
   affect a suite before its first mint. Independently try a
   [Node recipe](../work/MINT-54-node-test.md) and review
-  [failure order](../work/MINT-55-journey-failures.md). The reported
+  [failure order](MINT-55-journey-failures.md). The reported
   timings do not justify performance work.
