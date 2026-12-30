@@ -42,33 +42,51 @@ tasks.register<NpmTask>("updateDependencies") {
     args.set(listOf("run", "update:dependencies"))
 }
 
+fun NpmTask.cacheNpmOutputs() {
+    inputs.files("package.json", "package-lock.json").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("os", System.getProperty("os.name"))
+    inputs.property("arch", System.getProperty("os.arch"))
+    outputs.cacheIf { true }
+}
+
 val npmBuild = tasks.register<NpmTask>("npmBuild") {
     dependsOn(tasks.npmInstall)
     args.set(listOf("run", "build"))
-    inputs.files("package.json", "package-lock.json", "tsconfig.json", "tsconfig.build.json", "src")
+    cacheNpmOutputs()
+    inputs.files("tsconfig.json", "tsconfig.build.json", "src").withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.dir("dist")
     val dist = file("dist")
     doFirst { dist.deleteRecursively() }
 }
 
-val chromium = tasks.register<NpmTask>("chromium") {
-    dependsOn(tasks.npmInstall)
-    args.set(listOf("exec", "--", "playwright", "install", "chromium"))
-}
-
+val vitestReport = layout.projectDirectory.file("check-results/vitest-results.json")
 val npmCheck = tasks.register<NpmTask>("npmCheck") {
-    dependsOn(chromium)
-    args.set(listOf("run", "check"))
+    dependsOn(tasks.npmInstall)
+    args.set(listOf("run", "check:gradle"))
     environment.put("TESTMINTS_REPORT", "true")
+    cacheNpmOutputs()
+    // Biome scans the package, including scripts and examples outside the TypeScript project.
+    inputs.files(fileTree(".") {
+        exclude("node_modules/**", ".gradle/**", "build/**", "dist/**", ".release/**")
+        exclude("check-results/**", ".testmints*/**", "test-results/**")
+    }).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.files(vitestReport, "check-results/vitest.junit.xml")
     val results = file("check-results")
     doFirst { results.deleteRecursively() }
 }
 
+fun NpmTask.configurePack() {
+    cacheNpmOutputs()
+    inputs.files(npmBuild).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files("README.md", "LICENSE", "scripts/pack-release.mjs", "scripts/package-contents.mjs")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 val packageManifest = tasks.register<NpmTask>("packageManifest") {
-    inputs.files(npmBuild)
+    configurePack()
     args.set(listOf("run", "release:manifest"))
     outputs.file(layout.buildDirectory.file("contents.json"))
-    outputs.upToDateWhen { false }
+    localState.register(layout.buildDirectory.dir("probe"))
 }
 
 tasks.named<FingerprintTask>("generateFingerprint") {
@@ -81,7 +99,13 @@ tasks.clean { delete("dist", "check-results", ".release", "node_modules") }
 
 val summarize = tasks.register<NpmTask>("summarize") {
     args.set(listOf("run", "test:summary"))
-    val report = file("check-results/vitest-results.json")
+    inputs.files(vitestReport, "scripts/dashboard-test-summary.mjs", "package.json")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    for (name in listOf("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA")) {
+        inputs.property(name, providers.environmentVariable(name)).optional(true)
+    }
+    outputs.file("check-results/test-summary.json")
+    val report = vitestReport.asFile
     onlyIf { report.isFile }
 }
 npmCheck.configure { finalizedBy(summarize) }
@@ -91,11 +115,11 @@ val releaseTarball = releaseVersion.map { ".release/continuous-excellence-testmi
 val packRelease = tasks.register<NpmTask>("packRelease") {
     group = "publishing"
     description = "Packs the compiled JavaScript for the selected release."
-    inputs.files(npmBuild)
+    configurePack()
+    inputs.property("releaseVersion", releaseVersion)
     environment.put("RELEASE_VERSION", releaseVersion)
     args.set(listOf("run", "release:stage"))
     outputs.dir(".release")
-    outputs.upToDateWhen { false }
 }
 
 tasks.register<NpmTask>("verifyRelease") {
