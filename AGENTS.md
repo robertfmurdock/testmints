@@ -26,6 +26,9 @@ someone enjoy or remember the point.
 
 # Work cards
 
+When leading agents through assigned work, follow the
+[coaching guide](agents.d/context/COACHING.md).
+
 For JavaScript work, also read [the package guidance](javascript/AGENTS.md).
 Use the root MINT queue. Run `./gradlew :javascript:check` for
 the focused suite and follow the [npm release guide](javascript/docs/publishing.md).
