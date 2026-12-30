@@ -12,7 +12,7 @@ import { captureOutcome, failureOf } from "./capture-outcome.js";
 import { temporaryDirectory } from "./temporary-directory.js";
 
 test(
-	"a member lookup preserves the plus sign in an email address",
+	"a member lookup decodes %2B as a plus sign in an email address",
 	mint({
 		setup: () => "email=ada%2Breports%40example.test",
 		exercise: (query) => new URLSearchParams(query).get("email"),

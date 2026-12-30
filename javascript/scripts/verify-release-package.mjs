@@ -100,6 +100,7 @@ async function verifyConsumer(name, runners, check) {
 				"inspect",
 				`.testmints/${recording}`,
 			]);
+			assert.match(stdout, /member lookup.*\[attempt /);
 			assert.match(stdout, /verify.*passed/);
 		}
 		console.log(

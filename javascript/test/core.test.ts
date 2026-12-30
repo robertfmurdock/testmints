@@ -425,7 +425,7 @@ test(
 );
 
 test(
-	"a misspelled teardown on a plain object is rejected before setup opens a session",
+	"validation rejects a misspelled teardown before setup opens a session",
 	mint({
 		setup: () => {
 			const calls: string[] = [];
@@ -441,7 +441,7 @@ test(
 			return { definition, calls };
 		},
 		exercise: ({ definition }) =>
-			captureOutcome(() => executeDefinition(validateDefinition(definition))),
+			captureOutcome(() => validateDefinition(definition)),
 		verify: (outcome, { calls }) => {
 			expect(calls).toEqual([]);
 			expect(failureOf(outcome)).toEqual(

@@ -5,7 +5,7 @@ test("when storage is denied, the map maker sees a warning before exporting the 
 	page,
 }) => {
 	await openEditorWithoutStorage(page);
-	const mapName = "Cape of Lost Saves";
+	const mapName = "Cape of Lost Saves #7";
 	await page.getByLabel("Map name").fill(mapName);
 	await page.getByRole("button", { name: "Create map" }).click();
 

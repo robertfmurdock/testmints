@@ -78,6 +78,8 @@ test(
 		exercise: async ({ token }) => token.length,
 		verify: (length, input) => {
 			const size: number = length;
+			// @ts-expect-error The token length is a number.
+			length.toUpperCase();
 			const signal: AbortSignal = input.signal;
 			void size;
 			void signal;
