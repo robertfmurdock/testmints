@@ -47,16 +47,45 @@ see why the attempt stopped.
    runner cancellation as deprecated. Give a migration example using a
    separate application signal. Keep ordinary calls free of deprecation
    warnings. Exercise both paths before announcing the change.
-3. In the next major, make runner cancellation the default, remove the
-   legacy path and retire its deprecation notice. Keep the positive opt-in
-   accepted so migrated suites can upgrade without another edit.
+3. Leave the default change and removal of the legacy path to
+   [MINT-61](../work/MINT-61-deferred-13-runner-cancellation.md).
 
 ## Execution log
 
 - 2026-12-30 — RoB agreed with distinguishing runner and application
   cancellation and proposed a staged migration. The precise API, late
   cancellation cutoff and release schedule remain open.
+- The [Vitest timeout fixture](../../javascript/test/fixtures/cancellation.case.ts)
+  reproduced an export and verification after a real timeout. The plugin
+  now passes the executor option through Vitest's project context. With
+  reporting disabled only the map log remained. With reporting enabled
+  the saved attempt failed, skipped exercise and verify, and retained
+  the native timeout. The fixture waits for cleanup in an after hook.
+- [Shared examples](../../javascript/test/cancellation.test.ts) distinguish
+  application cancellation from runner cancellation and exercise delays
+  in reporting and native steps. Removing the pre-entry guard initially
+  went undetected because the callback still stayed idle. The example
+  now checks which phases were announced. A fresh reader found that
+  ignoring late cancellation unless cleanup failed still passed. Confirmed
+  the fault, then caught it with a successful verification and cleanup
+  whose attempt must fail. A final reader traced the examples without
+  finding further issues.
+- A disposable Node consumer of the 12.9.0 candidate cancelled after
+  loading the chart. The old helper still exported. The migrated helper
+  skipped export and verification. Each closed its page before the
+  browser and Node retained the cancellation. Strict TypeScript and
+  Vitest passed with ordinary, explicit and configured mints plus old
+  and migrated executor calls in the same packed consumer.
+- JDK 21 Gradle checks passed with `:javascript:check check -q` (198
+  JavaScript tests) and `:javascript:verifyRelease -Pversion=12.9.0`
+  (isolated core, Vitest and Playwright consumers). No publication.
 
 ## Outcome
 
-Pending implementation and compatibility evidence.
+The [migration guide](../../javascript/README.md#respect-runner-cancellation)
+deprecates continuing after runner cancellation. Existing calls retain
+their behavior. Opted-in attempts await active callbacks and cleanup,
+skip unstarted ordinary phases and honor cancellation until the executor
+finalizes the verdict before emitting attempt.end. The original callback
+failure takes precedence and cleanup failures remain inspectable.
+Playwright still lacks a cooperative runner signal.

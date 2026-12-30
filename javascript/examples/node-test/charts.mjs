@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 function runMint(t, definition) {
 	const execution = executeDefinition(validateDefinition(definition), {
 		signal: t.signal,
+		cancellation: "respect-runner",
 		sink: {
 			emit(event) {
 				if (event.kind === "phase.end") {

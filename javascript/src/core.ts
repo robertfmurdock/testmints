@@ -246,6 +246,11 @@ export type ValidatedDefinition<Input, Output> = Readonly<
 
 export interface ExecuteOptions {
 	signal?: AbortSignal;
+	/**
+	 * Respect runner cancellation between phases and await active work and cleanup.
+	 * Continuing after runner cancellation is deprecated and will end in 13.0.
+	 */
+	cancellation?: "respect-runner";
 	sink?: EventSink;
 	eventContext?: EventContext;
 	/** Supplies a producer-wide event sequence when reporting spans attempts. */
@@ -255,6 +260,14 @@ export interface ExecuteOptions {
 		phase: PhaseName,
 		callback: () => Awaitable<T>,
 	) => Awaitable<T>;
+}
+
+export function validateCancellation(value: unknown): void {
+	if (value !== undefined && value !== "respect-runner") {
+		throw new TypeError(
+			'Expected cancellation to be "respect-runner" or omitted.',
+		);
+	}
 }
 
 const phaseKeys = new Set(["setup", "exercise", "verify", "teardown"]);
@@ -825,18 +838,37 @@ class EventEmitter {
 	}
 }
 
+const cancelledPhase = Symbol("runner cancelled");
+
 async function runPhase<T>(
 	phase: PhaseName,
 	emitter: EventEmitter,
 	callback: () => Awaitable<T>,
 	executePhase: ExecuteOptions["executePhase"],
-): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
+	cancellation?: AbortSignal,
+): Promise<
+	{ ok: true; value: T } | { ok: false; error: unknown; skipReason?: string }
+> {
+	async function cancelled() {
+		const skipReason = "runner cancelled";
+		await skipPhase(emitter, phase, skipReason);
+		return { ok: false as const, error: cancellation?.reason, skipReason };
+	}
+
+	if (cancellation?.aborted) return cancelled();
 	const startedAt = performance.now();
 	await emitter.emit({ kind: "phase.start", phase });
 	try {
+		if (cancellation?.aborted) return cancelled();
+		// A native step can wait before invoking the callback.
+		const action = cancellation
+			? (): Awaitable<T | typeof cancelledPhase> =>
+					cancellation.aborted ? cancelledPhase : callback()
+			: callback;
 		const value = await (executePhase === undefined
 			? callback()
-			: executePhase(phase, callback));
+			: executePhase(phase, action));
+		if (value === cancelledPhase) return cancelled();
 		await emitter.emit({
 			kind: "phase.end",
 			phase,
@@ -879,6 +911,8 @@ export async function executeDefinition<Input, Output>(
 	definition: ValidatedDefinition<Input, Output>,
 	options: ExecuteOptions = {},
 ): Promise<void> {
+	const policy = options.cancellation;
+	validateCancellation(policy);
 	const emitter = new EventEmitter(
 		options.sink,
 		options.eventContext,
@@ -886,6 +920,7 @@ export async function executeDefinition<Input, Output>(
 	);
 	const scope = new CleanupScope(options.sink ? emitter : undefined);
 	const signal = options.signal ?? new AbortController().signal;
+	const cancellation = policy === "respect-runner" ? signal : undefined;
 	const setupTools: SetupTools = { signal, scope };
 	const exerciseTools: ExerciseTools = { signal, scope };
 	const phaseTools: PhaseTools = { signal };
@@ -901,6 +936,7 @@ export async function executeDefinition<Input, Output>(
 		emitter,
 		() => definition.setup(setupTools),
 		options.executePhase,
+		cancellation,
 	);
 	if (setup.ok) {
 		const input = setup.value;
@@ -910,6 +946,7 @@ export async function executeDefinition<Input, Output>(
 			emitter,
 			() => definition.exercise(input, exerciseTools),
 			options.executePhase,
+			cancellation,
 		);
 		if (exercise.ok) {
 			const verify = await runPhase(
@@ -917,16 +954,22 @@ export async function executeDefinition<Input, Output>(
 				emitter,
 				() => definition.verify(exercise.value, input, phaseTools),
 				options.executePhase,
+				cancellation,
 			);
 			if (!verify.ok) failure = verify;
 		} else {
 			failure = exercise;
-			await skipPhase(emitter, "verify", "exercise failed");
+			await skipPhase(
+				emitter,
+				"verify",
+				exercise.skipReason ?? "exercise failed",
+			);
 		}
 	} else {
 		failure = setup;
-		await skipPhase(emitter, "exercise", "setup failed");
-		await skipPhase(emitter, "verify", "setup failed");
+		const reason = setup.skipReason ?? "setup failed";
+		await skipPhase(emitter, "exercise", reason);
+		await skipPhase(emitter, "verify", reason);
 	}
 
 	async function cleanupAttempt() {
@@ -961,6 +1004,8 @@ export async function executeDefinition<Input, Output>(
 		if (cleanupErrors.length === 0) cleanupErrors.push(teardown.error);
 	}
 
+	// Cleanup has settled. Cancellation can still fail the attempt until this verdict.
+	if (cancellation?.aborted) failure ??= { error: cancellation.reason };
 	const errors =
 		failure === undefined ? cleanupErrors : [failure.error, ...cleanupErrors];
 	const failed = errors.length > 0;

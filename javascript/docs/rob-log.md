@@ -151,6 +151,6 @@ recovers a draft after a cancelled save.
 >
 > can we get there with a deprecation of the current behavior and the ability to opt-in to the preferred behavior, with intention to promote and remove the deprecation in the next major?
 
-[MINT-60](../../agents.d/work/MINT-60-runner-cancellation.md) records the proposed
+[MINT-60](../../agents.d/work_completed/MINT-60-runner-cancellation.md) records the proposed
 migration. The executor would respect runner cancellation while the scenario
 controls application cancellation. The opt-in interface remains open.

@@ -4,7 +4,7 @@
 
 **Deferred until the next major release. Do not start during 12.x.**
 Give suites the cancellation behavior introduced by
-[MINT-60](MINT-60-runner-cancellation.md) without
+[MINT-60](../work_completed/MINT-60-runner-cancellation.md) without
 requiring an opt-in. Keep migrated suites working unchanged.
 
 ## Flow

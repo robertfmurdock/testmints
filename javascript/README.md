@@ -64,6 +64,50 @@ The example returns the executor's promise to Node and prints phase diagnostics.
 It also shows why a cancellation hook waits for cleanup. Use the package root
 for execution and `/node` for [reading saved runs](#read-saved-runs-from-node).
 
+## Respect runner cancellation
+
+**Deprecated in 12.x** — continuing into another ordinary phase after the
+runner cancels an attempt. Existing calls keep their behavior through 12.x.
+In 13.0 the executor will respect runner cancellation by default. You can
+opt in now and leave the setting in place when you upgrade.
+
+Suppose a timeout expires while setup opens a map. Setup may finish opening
+the page. With the opt-in, Testmints skips export and verification, runs
+teardown with the page and releases it. If the timeout arrives while an
+export is already running, Testmints waits for the returned work to settle.
+Inside a callback, [check the signal before a side effect](https://github.com/robertfmurdock/testmints/blob/master/javascript/test/cancellation.test.ts)
+with `signal.throwIfAborted()` or pass the signal to an operation that supports it.
+
+For Vitest, configure the project once in `vitest.config.ts`. This applies
+to `mint`, `runMint` and templates created with `createMint`.
+
+```ts
+import { defineConfig } from "vitest/config";
+import { testmintsVitest } from "@continuous-excellence/testmints-js/vitest";
+
+export default defineConfig({
+	plugins: [
+		testmintsVitest({ cancellation: "respect-runner", reporting: false }),
+	],
+});
+```
+
+If you already use the plugin to record runs, add only
+`cancellation: "respect-runner"` to its options. Reporting stays enabled.
+For a custom runner, pass the same option alongside the runner's `signal`
+to `executeDefinition`, as in the [Node example](https://github.com/robertfmurdock/testmints/blob/master/javascript/examples/node-test/charts.mjs).
+
+**Testing cancellation in your application?** Give the save operation its
+own `AbortController`. Cancel the save and verify that the draft survived.
+Keep the runner's signal for the lifetime of the test itself.
+
+The executor checks for cancellation through the end of cleanup, before
+it reports the attempt result. If an active callback fails, its error comes
+first. Otherwise a cancelled attempt rejects with the runner's abort reason.
+Cleanup uses a fresh signal and any cleanup errors follow in an `AggregateError`.
+An ignored signal cannot stop a pending promise. A runner that kills its worker
+can prevent cleanup altogether. Playwright Test supplies no cooperative signal.
+
 ## Local phase artifacts with Vitest
 
 Enable the Node/Vitest reporting plugin in `vitest.config.ts`. Existing `mint` callbacks need no
@@ -106,13 +150,6 @@ passes. For older runs without a final verdict, any recorded failure yields exit
 
 The Vitest reporter records Testmints phase boundaries and does not inspect assertion libraries,
 capture arbitrary data, or promise cancellation beyond the runner signal passed to active phases.
-
-If a map finishes loading after cancellation, should the export still start?
-The executor can continue to the next phase when a callback returns normally.
-In the [map example](https://github.com/robertfmurdock/testmints/blob/master/javascript/test/cancellation.test.ts),
-exercise checks `signal.throwIfAborted()` after loading and before exporting.
-The page still gets a chance to close with a fresh cleanup signal. If closing
-also fails, the caller can inspect the cancellation and the close error together.
 
 Resources acquired through `scope.using()` survive verification and are released in reverse order,
 including after a failed setup, exercise, or verification.

@@ -5,21 +5,22 @@ import type { Plugin } from "vitest/config";
 
 import { mintFactory } from "./configured-mint.js";
 import {
+	type ExecuteOptions,
 	executeDefinition,
 	type TestmintDefinition,
 	type ValidatedDefinition,
+	validateCancellation,
 	validateDefinition,
 } from "./core.js";
 import { NdjsonEventSink, type ReportingContext } from "./reporting.js";
 import { TestmintsReporter } from "./vitest-reporter.js";
 
-export interface TestmintsVitestOptions {
+export interface TestmintsVitestOptions
+	extends Pick<ExecuteOptions, "cancellation"> {
+	/** Set to false to configure cancellation without recording local artifacts. */
+	reporting?: boolean;
 	/** Root directory for run artifacts. Defaults to `.testmints`. */
 	outputDir?: string;
-}
-
-function reportingContext(): ReportingContext | undefined {
-	return inject("testmints");
 }
 
 function id(): string {
@@ -33,10 +34,12 @@ async function runValidatedMint<Input, Output>(
 	definition: ValidatedDefinition<Input, Output>,
 	context: TestContext,
 ): Promise<void> {
-	const reporting = reportingContext();
+	const reporting = inject("testmints");
+	const cancellation = inject("testmintsCancellation");
 	const task = context.task;
 	await executeDefinition(definition, {
 		signal: context.signal,
+		...(cancellation === undefined ? {} : { cancellation }),
 		...(reporting === undefined
 			? {}
 			: {
@@ -78,8 +81,16 @@ function vitestCallback<Input, Output>(
 /** Configure a mint with lazy shared preparation, per-attempt hooks, or both. */
 export const createMint = mintFactory(vitestCallback);
 
-/** Enable local Testmints NDJSON artifacts for a Node Vitest project. */
+/** Configure runner cancellation and local reporting for a Vitest project. */
 export function testmintsVitest(options: TestmintsVitestOptions = {}): Plugin {
+	const { cancellation } = options;
+	validateCancellation(cancellation);
+	const name = "testmints-vitest";
+	const provide =
+		cancellation === undefined ? {} : { testmintsCancellation: cancellation };
+	if (options.reporting === false) {
+		return { name, config: () => ({ test: { provide } }) };
+	}
 	const outputDir = options.outputDir ?? ".testmints";
 	// Known limit: runId is created once per plugin instance, so watch-mode reruns reuse one
 	// directory and mix their artifacts. Creating a new runId on each run start would remove this.
@@ -88,12 +99,12 @@ export function testmintsVitest(options: TestmintsVitestOptions = {}): Plugin {
 		runId: `run-${new Date().toISOString().replaceAll(":", "-")}-${id()}`,
 	};
 	const plugin: Plugin = {
-		name: "testmints-vitest",
+		name,
 		config: (config) => {
 			const configured = config.test?.reporters;
 			return {
 				test: {
-					provide: { testmints: context },
+					provide: { ...provide, testmints: context },
 					// Vitest concatenates this list with the user's configured reporters, so only
 					// add the default when the user did not configure their own list.
 					reporters: [

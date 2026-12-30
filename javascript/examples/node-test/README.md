@@ -56,7 +56,10 @@ aborts the test. The local `runMint` waits there for the same execution
 promise so the page can close before the suite closes the browser. Node can
 report just the abort even when the teardown diagnostic says `failed`.
 
-Passing `t.signal` makes it available to the phases. Work must still respond
+The [helper](charts.mjs) pairs `t.signal` with `cancellation: "respect-runner"`.
+If Node cancels while setup loads the chart, Testmints waits for setup,
+skips the export and closes the page. The hook keeps the shared browser
+alive for that cleanup. Work already in progress must still respond
 to cancellation or have its own bound. A call that ignores the signal and
 never settles can leave the hook waiting forever. If the worker is killed,
 cleanup may never run.
