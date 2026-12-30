@@ -8,19 +8,10 @@ import type {
 	TestResult,
 } from "@playwright/test/reporter";
 
+import { mintFactory } from "./configured-mint.js";
 import {
-	type AttemptOnlyMintTemplateOptions,
-	bindTemplate,
-	type ConfiguredMint,
 	type EventSink,
 	executeDefinition,
-	type HookedMintTemplateOptions,
-	type MintTemplateOptions,
-	type RegisterDisposal,
-	type SharedTools,
-	type SynchronousRegistration,
-	type TemplateBinding,
-	type TemplateDefinition,
 	type TestmintDefinition,
 	type ValidatedDefinition,
 	validateDefinition,
@@ -66,8 +57,9 @@ class PlaywrightEventSink implements EventSink {
 }
 
 async function executePlaywrightMint<Input, Output>(
-	definition: ValidatedDefinition<Input, Output>,
+	bind: () => ValidatedDefinition<Input, Output>,
 ): Promise<void> {
+	const definition = bind();
 	const testInfo = playwrightTest.info();
 	const sink = new PlaywrightEventSink(testInfo.outputPath(attachmentName));
 	try {
@@ -100,59 +92,14 @@ async function executePlaywrightMint<Input, Output>(
 }
 
 /** Execute a complete Testmint definition in the active Playwright test. */
-export async function mint<Input, Output>(
+export function mint<Input, Output>(
 	definition: TestmintDefinition<Input, Output>,
 ): Promise<void> {
-	return executePlaywrightMint(validateDefinition(definition));
+	return executePlaywrightMint(() => validateDefinition(definition));
 }
 
 /** Configure a mint with lazy shared preparation, per-attempt hooks, or both. */
-export function createMint<
-	Shared,
-	Context,
-	Registration = SynchronousRegistration,
->(
-	options: HookedMintTemplateOptions<Shared, Context, [SharedTools]>,
-	registerDisposal: RegisterDisposal<Registration>,
-): ConfiguredMint<Shared, Context, true, Promise<void>>;
-export function createMint<Shared, Registration = SynchronousRegistration>(
-	options: MintTemplateOptions<Shared, [SharedTools]>,
-	registerDisposal: RegisterDisposal<Registration>,
-): ConfiguredMint<Shared, Shared, true, Promise<void>>;
-export function createMint<Shared, Context>(
-	options: HookedMintTemplateOptions<Shared, Context>,
-): ConfiguredMint<Shared, Context, false, Promise<void>>;
-export function createMint<Shared>(
-	options: MintTemplateOptions<Shared>,
-): ConfiguredMint<Shared, Shared, false, Promise<void>>;
-export function createMint<Context, Registration = SynchronousRegistration>(
-	options: AttemptOnlyMintTemplateOptions<Context>,
-	registerDisposal: RegisterDisposal<Registration>,
-): ConfiguredMint<undefined, Context, true, Promise<void>>;
-export function createMint<Context>(
-	options: AttemptOnlyMintTemplateOptions<Context>,
-): ConfiguredMint<undefined, Context, false, Promise<void>>;
-export function createMint(
-	options: unknown,
-	registerDisposal?: RegisterDisposal<unknown>,
-) {
-	return configuredMint(bindTemplate(options, registerDisposal));
-}
-
-function configuredMint(
-	binding: TemplateBinding,
-): ConfiguredMint<unknown, unknown, boolean, Promise<void>> {
-	async function mint<Input, Output>(
-		definition: TemplateDefinition<unknown, Input, Output>,
-	): Promise<void> {
-		return executePlaywrightMint(binding.bind(definition));
-	}
-
-	return Object.assign(mint, {
-		dispose: binding.dispose,
-		extend: (options: unknown) => configuredMint(binding.extend(options)),
-	});
-}
+export const createMint = mintFactory(executePlaywrightMint);
 
 export interface TestmintsPlaywrightOptions {
 	/** Root directory for run artifacts. Defaults to `.testmints`. */

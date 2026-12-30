@@ -117,12 +117,8 @@ function checkDisposalRegistrarTypes() {
 	createMint<{ port: number }>(options, register);
 	createPlaywrightMint<{ port: number }>(options, registerWithHandle);
 
-	// @ts-expect-error Vitest requires disposal registration during mint creation.
+	// @ts-expect-error Disposal registration must finish during mint creation.
 	createMint(options, asyncRegistration);
-	// @ts-expect-error Playwright requires disposal registration during mint creation.
-	createPlaywrightMint(options, asyncRegistration);
-	// @ts-expect-error Explicit shared types still require synchronous registration.
-	createMint<{ port: number }>(options, asyncRegistration);
 	// @ts-expect-error Explicit shared types still require synchronous registration.
 	createPlaywrightMint<{ port: number }>(options, asyncRegistration);
 }

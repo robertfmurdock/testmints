@@ -102,15 +102,15 @@ test("a truncated profile response fails JSON decoding", () =>
 		verify: (outcome) => expect(failureOf(outcome)).toBeInstanceOf(SyntaxError),
 	}));
 
-test("definition validation rejects malformed definitions as the test begins", async () => {
-	await expect(
-		mint({
-			setup: () => undefined,
-			exercise: () => undefined,
-			// @ts-expect-error Playwright callers still receive the core definition contract.
-			verify: undefined,
-		}),
-	).rejects.toThrow("Testmint definition requires a callable verify phase.");
+test("a missing verify rejects the promise from plain and configured mints", async () => {
+	const configuredMint = createMint({ shared: () => "member" });
+	const incomplete = { setup: () => "Ada", exercise: (name: string) => name };
+	const message = "Testmint definition requires a callable verify phase.";
+
+	// @ts-expect-error A JavaScript caller can omit verify.
+	await expect(mint(incomplete)).rejects.toThrow(message);
+	// @ts-expect-error Binding a template must preserve the same rejection.
+	await expect(configuredMint(incomplete)).rejects.toThrow(message);
 });
 
 test("the Playwright adapter awaits setup, exercise, verify, and teardown in order", async () => {
