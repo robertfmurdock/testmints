@@ -106,3 +106,20 @@ configurations.consumable("collectedReportsElements") {
     }
     outgoing.artifact(layout.buildDirectory.dir("test-output")) { builtBy(tasks.named("collectResults")) }
 }
+
+val deliveryRuntime = configurations.create("deliveryRuntime")
+val fingerprintVersion = rootLibs.plugins.com.zegreatrob.tools.fingerprint.get().version
+dependencies {
+    val fingerprint = "com.zegreatrob.tools:fingerprint-plugin:$fingerprintVersion"
+    compileOnly(fingerprint) { isTransitive = false }
+    testImplementation(fingerprint) { isTransitive = false }
+    deliveryRuntime(fingerprint) { isTransitive = false }
+    deliveryRuntime(kotlin("stdlib"))
+}
+
+tasks.register<Sync>("prepareDelivery") {
+    group = "publishing"
+    description = "Assemble the standalone release runner for clean checkout recovery."
+    from(tasks.jar, deliveryRuntime)
+    into(layout.buildDirectory.dir("delivery"))
+}

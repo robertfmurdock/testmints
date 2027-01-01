@@ -3,8 +3,16 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Published GitHub release version to retry on npm
+        description: Published GitHub release version to recover
         required: true
+        type: string
+      recovery:
+        description: For staging-clear confirm no staging or propagation and no Portal review for missing statuses. For cleared confirm absence and no review.
+        type: choice
+        default: npm
+        options: [npm, verify, deliver, staging-clear, cleared, accepted]
+      plugin:
+        description: Exact plugin ID for cleared or accepted
         type: string
   push:
     branches-ignore:
@@ -17,6 +25,7 @@ jobs:
     if: github.event_name == 'push' || github.ref == 'refs/heads/master'
     permissions:
       contents: write
+      statuses: write
       id-token: write
     name: "Build Linux"
     runs-on: ubuntu-latest
@@ -24,8 +33,8 @@ jobs:
       group: ${{ github.ref }}-linux
     env:
       FINGERPRINT_MATCHES_PREVIOUS: "false"
-      GH_TOKEN: ${{ secrets.TESTMINTS_PAT }}
-      GITHUB_TOKEN: ${{ secrets.TESTMINTS_PAT }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
       ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
       SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
@@ -107,22 +116,27 @@ jobs:
         with:
           name: javascript-ci-evidence
           path: javascript/check-results/test-summary.json
-      - name: Release 🙏
-        if: github.event_name == 'push'
-        run: |
-          ./gradlew release \
-          -Pversion=${{ env.TAGGER_VERSION }} \
-          -Pgradle.publish.key=${{ secrets.GRADLE_PUBLISH_KEY }} \
-          -Pgradle.publish.secret=${{ secrets.GRADLE_PUBLISH_SECRET }} \
-          --scan \
-          --no-configuration-cache
-      - name: Retry npm from the published GitHub release
-        if: github.event_name == 'workflow_dispatch'
+      - name: Release snapshot
+        if: github.event_name == 'push' && contains(env.TAGGER_VERSION, 'SNAPSHOT')
+        run: ./gradlew release -Pversion="$TAGGER_VERSION" --scan --no-configuration-cache
+      - name: Release and distribute
+        if: >-
+          github.ref == 'refs/heads/master' &&
+          ((github.event_name == 'push' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')) ||
+           github.event_name == 'workflow_dispatch')
         env:
-          VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ inputs.version || env.TAGGER_VERSION }}
+          RECOVERY: ${{ inputs.recovery }}
+          PLUGIN_ID: ${{ inputs.plugin }}
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
         run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          ./gradlew :javascript:distributeNpm -Pversion="$VERSION" --no-configuration-cache
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 -B gradle/stable_release.py release
+          else
+            case "$RECOVERY" in npm|verify|deliver|staging-clear|cleared|accepted) ;; *) exit 1 ;; esac
+            python3 -B gradle/stable_release.py "$RECOVERY"
+          fi
       - name: Update Contributions
         if: github.event_name == 'push'
         uses: robertfmurdock/coupling-contribution-action@v3

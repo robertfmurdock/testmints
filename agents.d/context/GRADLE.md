@@ -77,7 +77,7 @@ evidence, replace `--github` with `--directory=/absolute/path/to/saved` and
 use the version that produced those files. Keep the aggregate digest, log
 and both TSVs outside build outputs. Run `:validateGithubReleaseAssets`
 with the stable candidate version to check the regenerated evidence and npm
-tarball before release.
+tarball alongside the approved `build/publications.zip` before release.
 
 Check the [BOM](../../libraries/testmints-bom/build.gradle.kts), coordinates,
 variants, plugin markers and generated artifacts relevant to the change.
@@ -189,5 +189,63 @@ For a local retry preserve the checkout, plan, build directory and repository.
 Investigate missing files or mismatches before retrying. Keep the successful
 `build/selective/release.record` and `build/selective/staged.sha256` together.
 They establish local staging only. Before using them for the next release,
-verify delivery with a fresh fetch into a separate directory. The stable
-workflow still publishes in bulk. Local staging does not resume hosted writes.
+verify delivery with a fresh fetch into a separate directory. Local staging does not resume hosted writes.
+
+### Automatic stable releases
+
+After checks pass on `master`, the [Build workflow](../../.github/workflows/main.yml)
+plans, stages and distributes the stable release in the same job. Its
+per-ref concurrency group also serializes manual recovery. Use the built-in
+GitHub token with `contents: write`, `statuses: write` and `id-token: write`.
+Keep the existing signing and registry secrets in Actions.
+
+The first comparison reconstructs 12.9.2 from its pinned publication report.
+Later runs use the previous immutable release’s `publications.zip` and its
+GitHub asset digest. Preparation verifies both registries against the
+[trusted public key](../../gradle/publication-key.asc)
+(`7DABA074279AF589474022C770AE01B343287D2F`) before planning at the original
+comparison version. The log shows the assignments, reasons and destinations.
+
+The [release driver](../../gradle/stable_release.py) checks the baseline,
+branch head and staged digest before tagging. GitHub receives the archive,
+uniform comparison evidence and npm tarball. npm promotion depends on
+GitHub publication. Maven and Portal use the published archive after
+checking the tag’s commit and the archive digest against the local build.
+
+Delivery history lives in commit statuses on the **release tag’s commit**.
+Look for `distribution/<version>/Central`, `distribution/<version>/Portal/<plugin-id>`
+and `distribution/<version>/npm`. The newest status for each exact context
+wins. Central and Portal record pending before submitting, then success
+after acceptance. A pending status described as `Awaiting first submission`
+means the upload has yet to start, including during a quota pause.
+
+### Recover a published release
+
+Use **Build → Run workflow** on `master` with the exact published version.
+Check its commit statuses, workflow logs and registries before retrying.
+Use the same archive throughout. If history cannot be read, restore access
+before retrying.
+
+| Recovery | When to use it |
+| --- | --- |
+| `npm` | Retry only npm from the published tarball. |
+| `verify` | After propagation, read back Central and Portal, verify signatures and compare generated markers. Writes no delivery state. |
+| `deliver` | Continue unattempted or deferred work after a pause or npm failure. Pending responses block replay. |
+| `staging-clear` | Confirm no Central upload, publication, propagation or competing writer is pending. Check for interrupted setup below. The runner compares public files and submits only entirely absent modules. Partial files and conflicts stop recovery. |
+| `accepted` | Enter the pending plugin ID. Confirm its marker and implementation are available. The runner checks both before recording success. |
+| `cleared` | Enter the pending plugin ID only after confirming absence **and no pending Portal review**. Selecting this action authorizes one retry. Public files must also be absent. |
+
+If publication stopped before the first Central status and some or all
+Portal statuses are missing, check that any recorded plugins still say
+`Awaiting first submission`. Confirm **no pending Portal review** for
+every missing plugin before using `staging-clear`. The runner checks
+that all missing plugins are absent from the Portal before it fills in
+their statuses. It then checks Central as usual.
+
+Use `com.zegreatrob.testmints.action-mint` or
+`com.zegreatrob.testmints.logs.mint-logs` for a Portal decision. A clearance
+is consumed before submission. If an upload stops again, inspect it again.
+If GitHub publication itself stopped, inspect the tag and draft before
+continuing. Recovery rejects drafts and requires the approved digest.
+Run `verify` after delivery and resolve the released plugin IDs and BOM
+from a clean consumer. Submission success alone cannot prove availability.

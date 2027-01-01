@@ -1,7 +1,9 @@
+import com.gradle.publish.PublishExistingTask
 import com.zegreatrob.tools.dashboard.MergeJUnitCounts
 
 plugins {
     base
+    alias(libs.plugins.com.gradle.plugin.publish) apply false
     id("com.zegreatrob.testmints.plugins.sonatype-publishing")
     `maven-publish`
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
@@ -19,9 +21,6 @@ tasks {
         dependsOn(
             provider { (getTasksByName("publish", true) - this).toList() },
         )
-        if (!isSnapshot()) {
-            dependsOn(provider { (getTasksByName("publishPlugins", true) - this).toList() })
-        }
         finalizedBy(closeAndReleaseSonatypeStagingRepository)
     }
     val collectResults = register<Sync>("collectResults") {
@@ -57,7 +56,28 @@ tasks {
     }
 }
 
-fun Project.isSnapshot() = version.toString().contains("SNAPSHOT")
+// A clean retry publishes the original signed implementation, including metadata.
+providers.gradleProperty("approvedPluginRepository").orNull?.let { repository ->
+    subprojects {
+        pluginManager.withPlugin("com.gradle.plugin-publish") {
+            val declaration = extensions.getByType<GradlePluginDevelopmentExtension>()
+            tasks.register<PublishExistingTask>("submitApprovedPlugin") {
+                val plugin = declaration.plugins.single()
+                require(plugin.id == providers.gradleProperty("approvedPluginId").get())
+                fileRepositoryRoot.set(file(repository))
+                pluginId.set(plugin.id)
+                pluginVersion.set(project.version.toString())
+                pluginCoordinates.set("${project.group}:${project.name}:${project.version}")
+                displayName.set(plugin.displayName)
+                pluginDescription.set(plugin.description)
+                tags.set(plugin.tags)
+                website.set(declaration.website)
+                vcsUrl.set(declaration.vcsUrl)
+                pluginPortalUrl.set("https://plugins.gradle.org")
+            }
+        }
+    }
+}
 
 
 group = "com.zegreatrob.testmints.dashboard"

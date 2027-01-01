@@ -3,6 +3,7 @@ import com.zegreatrob.tools.selectivePublication
 import com.zegreatrob.tools.workcards.NextWorkCardTask
 import nl.littlerobots.vcu.plugin.versionSelector
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -71,12 +72,15 @@ val npmCandidate = layout.projectDirectory.file(
     providers.gradleProperty("version").map { "javascript/.release/continuous-excellence-testmints-js-$it.tgz" },
 )
 if (stable) publishReleaseCandidate(npmCandidate)
+val approvedArchive = layout.buildDirectory.file("publications.zip")
+val approval = providers.environmentVariable("PUBLICATION_APPROVAL")
 
 tagger {
     releaseBranch = "master"
     githubReleaseEnabled.set(true)
     githubReleaseDraft.set(true)
     if (stable) {
+        githubReleaseAssets.from(approvedArchive)
         githubReleaseAssets.from(files(npmCandidate).builtBy(javascriptBuild.task(":verifyRelease")))
     }
     githubReleaseAssets.from(
@@ -93,8 +97,7 @@ fingerprintConfig {
 }
 
 val publicationBaseline = file(providers.gradleProperty("publicationBaseline").getOrElse("build/previous"))
-// Keep local staging assignments out of the bulk release graph until
-// the stable workflow can deliver the approved files through PublishedDelivery.
+// Staging and uniform release evidence require separate Gradle invocations.
 val requestedTasks = gradle.startParameter.taskNames.map { it.removePrefix(":") }
 if ("stageSelectivePublication" in requestedTasks) {
     require(requestedTasks.size == 1) { "Stage the plan in a separate Gradle request" }
@@ -103,7 +106,7 @@ if ("stageSelectivePublication" in requestedTasks) {
     }
 }
 require(!providers.gradleProperty("stageBeforeTag").isPresent && !providers.gradleProperty("selectiveDelivery").isPresent) {
-    "This build supports local selective staging only"
+    "Use the approved publication archive for stable delivery"
 }
 
 selectivePublication(
@@ -184,14 +187,18 @@ tasks {
     val catalogOwnerBuilds = publishableBuilds + gradle.includedBuild("convention-plugins")
     val includedBuilds = catalogOwnerBuilds + pluginsTestBuild
     val mavenReleasesPaused = providers.of(MavenReleasesPaused::class) {}
+    register("publicationPaused") {
+        val paused = mavenReleasesPaused
+        doLast { println(paused.get()) }
+    }
     val publish = register("publish") {
         group = "publishing"
-        description = "Publishes libraries, Gradle plugins and the npm candidate for a stable release."
+        description = "Publishes snapshots or promotes npm after the approved stable release."
         if (stable) dependsOn(javascriptBuild.task(":distributeReleaseNpm"))
         mustRunAfter(check)
         if (stable && mavenReleasesPaused.get()) {
             logger.lifecycle("Central quota reached. Stable Maven and Gradle plugin publishing paused until ${MavenReleasesPaused.resumeOn} UTC.")
-        } else {
+        } else if (!stable) {
             dependsOn(provider { publishableBuilds.map { it.task(":publish") } })
         }
     }
@@ -247,8 +254,14 @@ tasks {
         tag {
             dependsOn(assemble, "validateGithubReleaseAssets")
             val ref = providers.environmentVariable("GITHUB_REF")
+            val archive = approvedArchive
+            val expected = approval
             val requested = gradle.startParameter.taskNames.map { it.removePrefix(":") }
             doFirst {
+                require(expected.isPresent && MessageDigest.getInstance("SHA-256")
+                    .digest(archive.get().asFile.readBytes()).toHexString() == expected.get()) {
+                    "Stable releases require the reviewed publications.zip"
+                }
                 require("release" in requested || "tag" in requested) {
                     "Run release explicitly to create a stable tag, or :javascript:distributeNpm for npm recovery"
                 }
@@ -278,7 +291,7 @@ val stagePluginPublication = tasks.register<StagePluginPublication>("stagePlugin
         include("settings.gradle", "local.gradle", "stage.sh")
     }
     val sources = fileTree(".") {
-        include("gradle.properties", "gradle/vcu-exclusions.txt")
+        include("gradle.properties", "gradle/vcu-exclusions.txt", "gradle/libs.versions.toml")
         listOf("convention-plugins", "libraries", "plugins").forEach {
             include(
                 "$it/*.kts",
@@ -337,3 +350,60 @@ val checkPluginConsumer = tasks.register<Exec>("checkPluginConsumer") {
 tasks.check {
     dependsOn(checkPluginMetadata, checkPluginConsumer)
 }
+
+// Exercise Fingerprint's real descriptor traversal against the same producers as release.
+// Only path presence matters to the planner. Signed bytes are checked separately at staging.
+val checkPublicationSelection = tasks.register<com.zegreatrob.tools.PlanSelectivePublication>("checkPublicationSelection") {
+    group = "verification"
+    description = "Trace an Action processor change across the two Maven builds."
+    val plan = tasks.named<com.zegreatrob.tools.PlanSelectivePublication>("planSelectivePublication").get()
+    roots.set(plan.roots)
+    inventories.from(plan.inventories)
+    val scratch = temporaryDir
+    val baseline = scratch.resolve("previous")
+    val local = scratch.resolve("repository")
+    previous.set(baseline)
+    repository.set(local)
+    output.set(layout.buildDirectory.dir("selection-check"))
+    uniformVersion.set(project.version.toString())
+    candidate.set("next-release")
+    outputs.upToDateWhen { false }
+    doFirst {
+        baseline.mkdirs()
+        roots.get().forEach { (build, root) ->
+            val manifest = inventories.files.single { it.parentFile.parentFile == File(root) }
+            val lines = manifest.readLines()
+            baseline.resolve("$build.tsv").printWriter().use { writer ->
+                writer.println(lines.first())
+                lines.drop(1).forEach { line ->
+                    val row = line.split('\t')
+                    val (_, _, _, group, artifact) = row
+                    val version = row[5]
+                    val classifier = row[7].takeIf(String::isNotEmpty)?.let { "-$it" }.orEmpty()
+                    val directory = local.resolve("${group.replace('.', '/')}/$artifact/$version")
+                    directory.mkdirs()
+                    directory.resolve("$artifact-$version$classifier.${row[6]}").createNewFile()
+                    writer.println(if (artifact == "action-processor-jvm" && row[6] == "jar" && classifier.isEmpty()) {
+                        line.substringBeforeLast('\t') + "\t" + "0".repeat(64)
+                    } else line)
+                }
+            }
+        }
+    }
+    doLast {
+        val advanced = output.file("plan.tsv").get().asFile.readLines().drop(1)
+            .map { it.split('\t') }.filter { it[2] == "advance" }.map { it[0].substringAfter(':') }.toSet()
+        check(advanced == setOf(
+            "action-processor-jvm", "action-processor", "action-mint-plugin",
+            "com.zegreatrob.testmints.action-mint.gradle.plugin", "testmints-bom",
+        )) { "Unexpected processor release: $advanced" }
+    }
+}
+tasks.check { dependsOn(checkPublicationSelection) }
+
+val checkDistributionHistory = tasks.register<Exec>("checkDistributionHistory") {
+    group = "verification"
+    description = "Check release commit status reads and writes with local GitHub responses."
+    commandLine("python3", "-B", "gradle/test_registry.py")
+}
+tasks.check { dependsOn(checkDistributionHistory) }
