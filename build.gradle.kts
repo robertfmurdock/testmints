@@ -78,15 +78,20 @@ tagger {
         githubReleaseAssets.from(files(npmCandidate).builtBy(javascriptBuild.task(":verifyRelease")))
     }
     githubReleaseAssets.from(
-        files(
-            layout.buildDirectory.file("aggregate-fingerprint.txt"),
-            layout.buildDirectory.file("aggregate-fingerprint-manifest.log"),
-        ).builtBy(tasks.aggregateFingerprints),
+        tasks.aggregateFingerprints.flatMap { it.outputFile },
+        tasks.aggregateFingerprints.flatMap { it.outputManifestFile },
+        tasks.aggregateFingerprints.flatMap { it.projectManifest },
+        tasks.generatePublicationFingerprints.flatMap { it.manifest },
     )
 }
 
 fingerprintConfig {
     includedBuilds = listOf("libraries", "plugins", "javascript")
+}
+
+tasks.generateFingerprint {
+    // Other tools share the root plugin package, so its manifest can report "development".
+    pluginVersion.set(libs.plugins.com.zegreatrob.tools.fingerprint.map { it.version.requiredVersion })
 }
 
 // Recheck the Central quota pause when Gradle reuses the configuration cache.

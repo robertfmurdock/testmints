@@ -59,6 +59,26 @@ diff before merging the single update PR.
 
 ## Publication
 
+To reproduce the push comparison, use JDK 21, authenticated `gh` and a
+checkout with full tag history. Confirm that `./gradlew previousVersion -q`
+selects the intended stable release. For example, to compare with 12.9.1
+and inspect what Actions would receive, run
+
+```sh
+match_file=$(mktemp)
+GITHUB_ENV="$match_file" ./gradlew -q --continue -Pversion=12.9.1 \
+    :compareRelease --github --reports=all --export-match
+cat "$match_file"
+```
+
+Only a matching digest appends `FINGERPRINT_MATCHES_PREVIOUS=true`.
+The project and publication reports explain differences. To replay saved
+evidence, replace `--github` with `--directory=/absolute/path/to/saved` and
+use the version that produced those files. Keep the aggregate digest, log
+and both TSVs outside build outputs. Run `:validateGithubReleaseAssets`
+with the stable candidate version to check the regenerated evidence and npm
+tarball before release.
+
 Check the [BOM](../../libraries/testmints-bom/build.gradle.kts), coordinates,
 variants, plugin markers and generated artifacts relevant to the change.
 Use a representative consumer to resolve the intended version, apply the
