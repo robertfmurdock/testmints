@@ -1,3 +1,5 @@
+import com.zegreatrob.tools.publicationDependency
+
 plugins {
     `java-gradle-plugin`
     `kotlin-dsl`
@@ -33,7 +35,7 @@ dependencies {
 }
 
 val actionConstraints = listOf("action", "action-async", "action-annotation", "action-processor").map { module ->
-    dependencies.constraints.add("runtimeOnly", "com.zegreatrob.testmints:$module:$version")
+    dependencies.constraints.add("runtimeOnly", publicationDependency("com.zegreatrob.testmints:$module"))
 }
 
 tasks.named<Copy>("copyTemplates") {

@@ -12,9 +12,9 @@ def pom_edges(path):
             yield coordinate, section == "." or dep.findtext("{*}scope") == "import"
 
 
-def module_edges(path):
+def module_edges(path, name="runtimeElements"):
     for variant in json.loads(path.read_text())["variants"]:
-        if variant["name"] != "runtimeElements":
+        if variant["name"] != name:
             continue
         for key in ("dependencies", "dependencyConstraints"):
             for dep in variant.get(key, []):
@@ -77,3 +77,24 @@ for release, processor in (("1.4", "1.3"), ("1.6", "1.5")):
     verify_plugin_constraints("com.zegreatrob.testmints.action-mint", release, {
         "action": "1.0", "action-async": "1.1", "action-annotation": "1.2", "action-processor": processor,
     })
+
+
+def verify_bom_retains_independent_plugin_versions():
+    directory = Path("repository/com/zegreatrob/testmints/testmints-bom/1.7")
+    module = directory / "testmints-bom-1.7.module"
+    expected = {
+        ("com.zegreatrob.testmints", "action-mint-plugin", "1.6"),
+        ("com.zegreatrob.testmints", "mint-logs-plugin", "1.4"),
+    }
+    for source, edges in (
+        ("POM", pom_edges(directory / "testmints-bom-1.7.pom")),
+        ("apiElements", module_edges(module, "apiElements")),
+        ("runtimeElements", module_edges(module, "runtimeElements")),
+    ):
+        plugins = {coordinate for coordinate, direct in edges
+                   if not direct and coordinate[1].endswith("-plugin")}
+        if plugins != expected:
+            raise AssertionError(f"BOM 1.7 {source} expected {expected}, found {plugins}")
+
+
+verify_bom_retains_independent_plugin_versions()

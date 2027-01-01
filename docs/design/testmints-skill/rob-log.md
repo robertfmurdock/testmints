@@ -110,3 +110,15 @@ recovers a draft after a cancelled save.
 [MINT-60](../../../agents.d/work_completed/MINT-60-runner-cancellation.md) records the proposed
 migration. The executor would respect runner cancellation while the scenario
 controls application cancellation. The opt-in interface remains open.
+
+## 2027-01-01 — What normal builds exercise
+
+We reviewed a library-only release path that required a separate switch
+and stopped whenever a Gradle plugin needed to advance.
+
+> ok well i don't want these one-off feature flags to stay around as they just create situations that normal runs and builds don't test
+
+The [work checklist](../../../agents.d/context/WORK_CHECKLIST.md#start)
+asks whether the normal path can handle all supported cases before
+splitting a card. Local release checks can exercise the shared decisions
+while approval still controls external writes.

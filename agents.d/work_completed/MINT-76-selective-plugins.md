@@ -44,4 +44,7 @@ plugin against retained libraries.
 
 ## Outcome
 
-Pending.
+2027-01-01 — Merged into [MINT-75](../work/MINT-75-selective-libraries.md).
+Plugin delivery is still pending. The next stable release must support
+library and plugin changes together, so their acceptance checks now
+belong to the same card.

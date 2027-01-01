@@ -1,3 +1,5 @@
+import com.zegreatrob.tools.publicationDependency
+
 plugins {
     `java-platform`
     id("com.zegreatrob.testmints.plugins.publish")
@@ -16,8 +18,8 @@ dependencies {
         api(project(":mindiff"))
         api(project(":report"))
         api(project(":mint-logs"))
-        api("com.zegreatrob.testmints:mint-logs-plugin:${rootProject.version}")
-        api("com.zegreatrob.testmints:action-mint-plugin:${rootProject.version}")
+        api(publicationDependency("com.zegreatrob.testmints:mint-logs-plugin"))
+        api(publicationDependency("com.zegreatrob.testmints:action-mint-plugin"))
     }
 }
 

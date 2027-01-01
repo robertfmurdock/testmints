@@ -25,6 +25,12 @@ card one useful outcome. One contributor owns delivery and verification
 across the modules involved. Keep steps that only deliver value together
 on one card.
 
+Test the split against the next ordinary run. Can we use the change
+by default and still handle every supported case? If the answer depends
+on a second card or a one-off feature flag, keep those cases together.
+Exercise the shared decision in normal verification. Gate external writes
+on approval and use local destinations to rehearse them.
+
 Aim for cards that can be played in any order. When two cards need the
 same change, either contributor can deliver it first. Coordinate overlapping
 edits and reuse the change and applicable evidence once it lands.

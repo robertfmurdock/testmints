@@ -1,3 +1,5 @@
+import com.zegreatrob.tools.publicationDependency
+
 plugins {
     `java-gradle-plugin`
     `kotlin-dsl`
@@ -34,7 +36,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-val mintLogs = dependencies.constraints.add("runtimeOnly", "com.zegreatrob.testmints:mint-logs:$version")
+val mintLogs = dependencies.constraints.add("runtimeOnly", publicationDependency("com.zegreatrob.testmints:mint-logs"))
 
 tasks.named<Copy>("copyTemplates") {
     val coordinate = "${mintLogs.group}:${mintLogs.name}:${mintLogs.version}"
