@@ -52,7 +52,6 @@ tasks {
         useJUnitPlatform()
     }
     named<Test>("functionalTest") {
-        environment("ROOT_DIR", rootDir)
         environment("RELEASE_VERSION", rootProject.version)
     }
     val copyTemplates = register<Copy>("copyTemplates") {

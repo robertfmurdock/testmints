@@ -367,8 +367,8 @@ class PluginFunctionalTest {
                         outputs.upToDateWhen { false }
                     }
                 }
-                includeBuild("${System.getenv("ROOT_DIR")}/../plugins")
-                includeBuild("${System.getenv("ROOT_DIR")}/../libraries")
+                includeBuild("${System.getenv("FIXTURE_ROOT")}/plugins")
+                includeBuild("${System.getenv("FIXTURE_ROOT")}/libraries")
                 """.trimIndent()
         )
     }

@@ -44,13 +44,13 @@ tasks.named<Copy>("copyTemplates") {
     filter<org.apache.tools.ant.filters.ReplaceTokens>("tokens" to mapOf("mint-logs" to coordinate))
 }
 
-val fixtureBuildInputs = listOf(".", "../libraries", "../convention-plugins").map { buildPath ->
-    rootProject.fileTree(buildPath) {
-        include("**/src/**", "**/*.gradle.kts", "**/gradle.properties", "**/gradle/*.toml", "**/kotlin-js-store/**")
-        include("**/gradle/kotlin-js-resolutions.json")
-        // The fixture supplies its own tests and consumes production code from the included builds.
-        exclude("**/build/**", "**/.*/**", "**/src/test/**", "**/src/*Test/**")
+val fixtureBuildInputs = rootProject.fileTree("..") {
+    include("gradle/libs.versions.toml", "gradle/vcu-exclusions.txt")
+    for (build in listOf("plugins", "libraries", "convention-plugins")) {
+        include("$build/**/src/**", "$build/**/*.gradle.kts", "$build/gradle.properties")
+        include("$build/gradle/*.toml", "$build/gradle/kotlin-js-resolutions.json", "$build/kotlin-js-store/**")
     }
+    exclude("**/build/**", "**/.*/**", "**/src/test/**", "**/src/*Test/**")
 }
 val fixtureKotlinVersion = libraryLibs.versions.kotlin.toolchain.get()
 
@@ -63,6 +63,23 @@ tasks.named<Test>("functionalTest") {
     inputs.property("fixtureKotlinVersion", fixtureKotlinVersion)
     inputs.property("fixtureReleaseVersion", rootProject.version.toString())
     environment("FIXTURE_KOTLIN_VERSION", fixtureKotlinVersion)
+
+    // TestKit recompiles included builds. Keep its outputs separate from the enclosing build.
+    val workspace = temporaryDir.resolve("fixture")
+    val operations = objects.newInstance<FixtureServices>().files
+    val sources = fixtureBuildInputs
+    environment("FIXTURE_ROOT", workspace)
+    doFirst {
+        operations.sync {
+            from(sources)
+            into(workspace)
+        }
+    }
+}
+
+interface FixtureServices {
+    @get:Inject
+    val files: FileSystemOperations
 }
 
 // The location of TestKit's caches does not change what the consumers verify.
