@@ -137,3 +137,57 @@ multiplatform links until `files` identifies the changed outputs. If a file
 is missing, restore it from the verified repository and rerun the preview.
 Only use a successful plan. The preview excludes npm, requires no publishing
 credentials and does not stage, upload or change the release workflow.
+
+### Verify and stage a mixed release locally
+
+Use Python 3.9+, curl and gpgv. Start with a fresh baseline directory and
+the independently approved `release.record`. For a mixed release also copy
+the matching approved `staged.sha256`. The record's comparison hashes alone
+cannot identify files delivered at other versions. Set `keyring` to an
+absolute path to a binary public keyring exported with `gpg --export` from
+independently trusted signing fingerprints, including the candidate signer.
+Never select trusted keys from the downloaded signatures.
+
+For [12.9.2](https://github.com/robertfmurdock/testmints/releases/tag/12.9.2),
+use the uniform capture above. Check every captured row against the verified
+GitHub release asset before fetching. Stop on any difference.
+
+```sh
+grep -E '^:(libraries|plugins)' "$baseline/release.record" | LC_ALL=C sort > "$baseline/captured.tsv"
+tail -n +2 "$baseline/publication-fingerprints.tsv" | LC_ALL=C sort > "$baseline/released.tsv"
+diff -u "$baseline/released.tsv" "$baseline/captured.tsv"
+```
+
+Keep the original comparison version across mixed releases. Use a new
+candidate each time. Fetch once into a directory without `repository/` or
+`portal/`. Use `:verifyPublicationBaseline` instead to recheck existing
+copies offline. Both tasks verify the approved hashes and detached signatures.
+The Portal regenerates unsigned marker POMs. Check their marker coordinates
+and sole implementation dependency against the signed Central markers.
+The other Portal files must match Central byte for byte.
+
+```sh
+comparison=12.9.2
+candidate=12.9.3
+./gradlew --no-configuration-cache -Pversion="$comparison" \
+    -PpublicationBaseline="$baseline" -PselectiveKeyring="$keyring" :fetchPublicationBaseline
+./gradlew --no-configuration-cache -Pversion="$comparison" \
+    -PpublicationBaseline="$baseline" :planSelectivePublication --candidate="$candidate"
+cat build/selective/plan.tsv
+```
+
+After reviewing the plan, supply the usual signing credentials and run
+staging alone. It writes the advanced publications into the local Maven
+repository and verifies the retained and new files before recording hashes.
+
+```sh
+./gradlew --no-configuration-cache -Pversion="$comparison" \
+    -PpublicationBaseline="$baseline" -PselectiveKeyring="$keyring" :stageSelectivePublication
+```
+
+For a local retry preserve the checkout, plan, build directory and repository.
+Investigate missing files or mismatches before retrying. Keep the successful
+`build/selective/release.record` and `build/selective/staged.sha256` together.
+They establish local staging only. Before using them for the next release,
+verify delivery with a fresh fetch into a separate directory. The stable
+workflow still publishes in bulk. Local staging does not resume hosted writes.

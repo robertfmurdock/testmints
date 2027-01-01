@@ -57,12 +57,15 @@ tasks {
     }
     val copyTemplates = register<Copy>("copyTemplates") {
         description = "Copies plugin source templates with the current library version."
-        inputs.property("version", rootProject.version)
+        // The umbrella constrains both plugins, so it advances with either plugin.
+        // During staging the root still has the comparison version.
+        val bomVersion = project.version.toString()
+        inputs.property("bomVersion", bomVersion)
         filteringCharset = "UTF-8"
 
         from(project.projectDir.resolve("src/main/templates")) {
             filter<org.apache.tools.ant.filters.ReplaceTokens>(
-                "tokens" to mapOf("TESTMINTS_BOM_VERSION" to rootProject.version)
+                "tokens" to mapOf("TESTMINTS_BOM_VERSION" to bomVersion)
             )
         }
         into(project.layout.buildDirectory.dir("generated-sources/templates/kotlin/main"))

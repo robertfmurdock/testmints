@@ -11,6 +11,6 @@ pluginPublications=(
 publish -Pversion=1.4 "${pluginPublications[@]}" \
     :libraries:{action,action-async,action-annotation}:publish{KotlinMultiplatform,Jvm,Js}PublicationToFixtureRepository \
     :libraries:testmints-bom:publishBomPublicationToFixtureRepository
-publish -Pversion=1.6 "${pluginPublications[@]}"
+publish -Pversion=1.5 "${pluginPublications[@]}" :libraries:testmints-bom:publishBomPublicationToFixtureRepository
 publish -Pversion=1.7 :libraries:testmints-bom:publishBomPublicationToFixtureRepository
 "$JAVA_HOME/bin/jar" --create --file "$2" --no-manifest --no-compress repository

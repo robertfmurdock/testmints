@@ -1,6 +1,11 @@
 beforeProject { p ->
     // Simulate two plugin releases against independently versioned publications.
-    def release = p.rootProject.version.toString()
+    // The comparison stays at 1.5 while both plugins and their BOM advance to 1.6.
+    def comparison = p.rootProject.version.toString()
+    def release = comparison == '1.5' ? '1.6' : comparison
+    if (p.name in ['action-mint-plugin', 'mint-logs-plugin', 'testmints-bom']) {
+        p.version = release
+    }
     def versions = [
         'mint-logs': ['1.4': '1.3', '1.6': '1.3.1', '1.7': '1.3'][release],
         'action': '1.0',

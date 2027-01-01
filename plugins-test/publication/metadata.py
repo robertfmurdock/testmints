@@ -1,7 +1,11 @@
 """Walk fixed-version edges in the staged repository, starting at a plugin marker."""
 import json
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from pathlib import Path
 from xml.etree import ElementTree
+
+import publication_inventory
 
 
 def pom_edges(path):
@@ -98,3 +102,48 @@ def verify_bom_retains_independent_plugin_versions():
 
 
 verify_bom_retains_independent_plugin_versions()
+
+
+def verify_portal_marker_targets_the_same_implementation_as_central():
+    plugin = "com.zegreatrob.testmints.action-mint"
+    marker = plugin + ".gradle.plugin"
+    path = f"com/zegreatrob/testmints/action-mint/{marker}/1.6/{marker}-1.6.pom"
+    signed = (Path("repository") / path).read_bytes()
+    sha = publication_inventory.digest(signed)
+
+    # The Portal emits a minimal marker without publisher metadata.
+    def portal(version):
+        return f"""<project xmlns="http://maven.apache.org/POM/4.0.0">
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>{plugin}</groupId><artifactId>{marker}</artifactId>
+          <version>1.6</version><packaging>pom</packaging>
+          <dependencies><dependency>
+            <groupId>com.zegreatrob.testmints</groupId>
+            <artifactId>action-mint-plugin</artifactId><version>{version}</version>
+          </dependency></dependencies>
+        </project>"""
+
+    # The file fixture publishes unsigned. Supply the verified Central result
+    # and let the baseline reader decide how to check the Portal copy.
+    with TemporaryDirectory() as temp:
+        baseline = Path(temp)
+        central = baseline / "repository" / path
+        remote = baseline / "portal" / path
+        central.parent.mkdir(parents=True)
+        central.write_bytes(signed)
+        remote.parent.mkdir(parents=True)
+        with patch.object(publication_inventory, "inventory", return_value={path: ("retain", True, sha)}), \
+                patch.object(publication_inventory, "signed_file", return_value=sha):
+            remote.write_text(portal("1.6"))
+            publication_inventory.verify_baseline(baseline, None)
+            remote.write_text(portal("1.4"))
+            try:
+                publication_inventory.verify_baseline(baseline, None)
+            except ValueError as error:
+                if "Unexpected Portal marker" not in str(error):
+                    raise
+            else:
+                raise AssertionError("Accepted an older implementation behind the 1.6 marker")
+
+
+verify_portal_marker_targets_the_same_implementation_as_central()

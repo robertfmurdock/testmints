@@ -44,10 +44,10 @@ make the next comparison without repeating an accepted upload.
    the umbrella BOM, plugin metadata and generated requests. Exercise
    those decisions through the existing publication consumers in root check.
 2. Establish a verified starting inventory across both registries.
-   Verify the hosted delivery API before wiring the stable workflow.
-   Fingerprint 6.0.0's [Portal recovery client](https://github.com/robertfmurdock/ze-great-tools/blob/6.0.0/tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PortalDelivery.kt)
-   requires a test port on loopback. Resolve this gap without discarding marker coverage
-   or substituting Central files for Portal evidence.
+   Evaluate Fingerprint 6.0.0's [PublishedDelivery](https://github.com/robertfmurdock/ze-great-tools/blob/6.0.0/tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PublishedDelivery.kt)
+   with one approved inventory spanning both Maven builds. Supply the
+   registry writers and durable delivery history. Verify Portal markers
+   independently against the signed Central coordinates.
 3. Replace bulk stable publication with the shared plan. Preserve the
    verified candidate assets, signing, approval, persistent attempt state
    and npm delivery. Exercise the full matrix above and document bootstrap,
@@ -120,7 +120,64 @@ make the next comparison without repeating an accepted upload.
   outcome and relative links. Next, establish how to reconcile real
   Portal delivery with Central and verify the prior delivered inventory.
 
+- 2027-01-01 — [CI for 4797d722](https://github.com/robertfmurdock/testmints/actions/runs/53160829916)
+  passed. It selected 12.9.3-SNAPSHOT and ran 107 Sonatype publication
+  tasks. The stable release task was skipped.
+
+- Reconstructed the [12.9.2](https://github.com/robertfmurdock/testmints/releases/tag/12.9.2)
+  uniform record (SHA-256
+  `607a6acf66208e9b83a348b7603d99aa6e94fca2625d112a11ea266426e4fa8b`).
+  All rows matched publication-fingerprints.tsv (SHA-256
+  `5dae060cc07caedcd5f80d7af81a1651005c53e9028b9316d956b6cf4e99e622`).
+  The publication and project reports reproduced locally. The aggregate
+  differed in the main classpath directory size on macOS versus Linux.
+  Kept the original evidence intact.
+
+- Added [local fetch, verification and staging](../context/GRADLE.md#verify-and-stage-a-mixed-release-locally).
+  Verified 474 Central payloads across 107 coordinates against the record
+  and public key `7DABA074279AF589474022C770AE01B343287D2F`.
+  Both plugins' ten Portal implementation files matched and verified.
+  The Portal returns rewritten marker POMs and HTTP 404 for their signatures.
+  Matched the two markers and their implementation dependencies to signed
+  Central markers. Rejected an altered JAR and a changed Portal marker in
+  separate local checks. Reverified the untouched snapshot.
+
+- A staged consumer exposed PluginVersions.bomVersion stuck at 12.9.2
+  when the plugin advanced to 12.9.3. Generate it from the assigned plugin
+  version. Both plugins force the BOM forward through its constraints.
+  Exercise the different comparison and assigned versions in root check
+  and reject a valid marker pointing at an older implementation.
+
+- Rehearsed signed staging in an isolated checkout with disposable keys.
+  Each plugin change advanced only its implementation, marker and BOM.
+  A processor edit also advanced the processor and its JVM publication
+  with Action Mint. The combined processor, Minspy and Mint Logs change
+  advanced 17 coordinates. Ran the Action Mint classpath and processing
+  checks and Mint Logs JS dependency checks against the staged versions.
+
+- Simulated Central acceptance and an incomplete Portal snapshot. Verification
+  failed until the missing Mint Logs group was supplied. On the resulting
+  mixed record an unchanged checkout retained all 107 coordinates. Changing
+  only Minspy advanced its publications and the BOM while both plugins
+  stayed at 12.9.7. The local hash inventory binds staged bytes to the
+  record. It proves neither upload nor automated retry.
+
+- Final JDK 21 `./gradlew check -q --console=plain` passed, including
+  the publication metadata and consumer checks. Reverified the mixed
+  snapshot and rejected a hash inventory paired with the wrong record.
+  `./gradlew listWorkCards -q` lists MINT-75 as active.
+
+- 2027-01-01 — Corrected the scope of the loopback limitation. It applies
+  to the [selectivePublication Portal recovery client](https://github.com/robertfmurdock/ze-great-tools/blob/6.0.0/tools/fingerprint-plugin/src/main/kotlin/com/zegreatrob/tools/PortalDelivery.kt).
+  Ze Great Tools uses PublishedDelivery in the same 6.0.0 tag to plan
+  [Central recovery](https://github.com/robertfmurdock/ze-great-tools/blob/6.0.0/tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/RecoverMaven.kt)
+  and select [Portal submissions](https://github.com/robertfmurdock/ze-great-tools/blob/6.0.0/tools-plugins/src/main/kotlin/com/zegreatrob/tools/plugins/Distribution.kt).
+  The caller performs uploads and records results.
+
 ## Outcome
 
-Open. The existing stable workflow still publishes in bulk. The next
-release needs a verified shared plan and hosted delivery recovery.
+Open. The stable workflow still publishes in bulk. Next, connect the staged
+files from both builds to PublishedDelivery and exercise recovery in normal
+checks. After Central succeeds and one Portal submission fails, a clean
+checkout must reconcile uncertain responses and retry only outstanding
+work. Verify both registries on an authorized release.

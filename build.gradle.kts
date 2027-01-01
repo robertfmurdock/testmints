@@ -1,7 +1,8 @@
 import com.zegreatrob.testmints.plugins.publishReleaseCandidate
-import com.zegreatrob.tools.planSelectivePublication
+import com.zegreatrob.tools.selectivePublication
 import com.zegreatrob.tools.workcards.NextWorkCardTask
 import nl.littlerobots.vcu.plugin.versionSelector
+import java.nio.file.Files
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -88,15 +89,72 @@ tagger {
 
 val mavenBuilds = listOf("libraries", "plugins")
 fingerprintConfig {
-    includedBuilds = mavenBuilds + "javascript"
+    includedBuilds = mavenBuilds
 }
 
 val publicationBaseline = file(providers.gradleProperty("publicationBaseline").getOrElse("build/previous"))
-planSelectivePublication(
-    builds = mavenBuilds,
+// Keep local staging assignments out of the bulk release graph until
+// the stable workflow can deliver the approved files through PublishedDelivery.
+val requestedTasks = gradle.startParameter.taskNames.map { it.removePrefix(":") }
+if ("stageSelectivePublication" in requestedTasks) {
+    require(requestedTasks.size == 1) { "Stage the plan in a separate Gradle request" }
+    require(gradle.startParameter.projectProperties["selectiveKeyring"]?.let { File(it).isAbsolute } == true) {
+        "Supply -PselectiveKeyring=/absolute/path/to/trusted-public-keys.gpg"
+    }
+}
+require(!providers.gradleProperty("stageBeforeTag").isPresent && !providers.gradleProperty("selectiveDelivery").isPresent) {
+    "This build supports local selective staging only"
+}
+
+selectivePublication(
     previous = publicationBaseline.resolve("release.record"),
     repository = publicationBaseline.resolve("repository"),
 )
+
+// The Maven planner captures the producer list above. Include npm in aggregate comparisons.
+fingerprintConfig.includedBuilds.add("javascript")
+
+val inventoryScript = file("gradle/publication_inventory.py")
+val publicKeyring = providers.gradleProperty("selectiveKeyring")
+val selectiveDirectory = layout.buildDirectory.dir("selective")
+
+fun Exec.publicationInventory() {
+    group = "verification"
+    executable("python3")
+    args(inventoryScript, publicationBaseline)
+    val keyring = publicKeyring
+    argumentProviders.add(CommandLineArgumentProvider { listOf(keyring.get()) })
+}
+
+tasks.register<Exec>("fetchPublicationBaseline") {
+    description = "Fetch and verify the recorded versions from Central and the Plugin Portal."
+    publicationInventory()
+    args("--fetch")
+}
+
+tasks.register<Exec>("verifyPublicationBaseline") {
+    description = "Verify a signed Central snapshot and its corresponding Plugin Portal files."
+    publicationInventory()
+}
+
+abstract class InventoryCheck {
+    @get:Inject
+    abstract val operations: ExecOperations
+}
+
+if (!gradle.startParameter.isDryRun && requestedTasks.any { it in listOf("stageSelectivePublication", "planSelectivePublication") }) {
+    Files.deleteIfExists(selectiveDirectory.get().file("staged.sha256").asFile.toPath())
+}
+tasks.named("stageSelectivePublication") {
+    val check = objects.newInstance<InventoryCheck>()
+    val directory = selectiveDirectory.get().asFile
+    val script = inventoryScript
+    val baseline = publicationBaseline
+    val keyring = publicKeyring
+    doLast {
+        check.operations.exec { commandLine("python3", script, baseline, keyring.get(), "--stage", directory) }
+    }
+}
 
 tasks.generateFingerprint {
     // Other tools share the root plugin package, so its manifest can report "development".
@@ -254,6 +312,7 @@ val stagePluginPublication = tasks.register<StagePluginPublication>("stagePlugin
 
 val publicationFixture = tasks.register<Sync>("preparePluginPublication") {
     from(zipTree(stagePluginPublication.flatMap { it.repositoryArchive }))
+    from(inventoryScript)
     from("plugins-test/publication") { include("consumer/**", "consume.sh", "metadata.py") }
     into(layout.buildDirectory.dir("plugin-publication"))
     // Remove extra files too, even if the archive and previous outputs are unchanged.
