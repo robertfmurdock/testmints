@@ -23,6 +23,7 @@ jobs:
     concurrency:
       group: ${{ github.ref }}-linux
     env:
+      FINGERPRINT_MATCHES_PREVIOUS: "false"
       GH_TOKEN: ${{ secrets.TESTMINTS_PAT }}
       GITHUB_TOKEN: ${{ secrets.TESTMINTS_PAT }}
       ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
@@ -76,6 +77,7 @@ jobs:
           ./gradlew :javascript:npmInstall
           javascript/node_modules/.bin/playwright install-deps chromium
       - name: Check Fingerprint 🔨
+        id: fingerprint
         if: github.event_name == 'push'
         continue-on-error: true
         run: |
@@ -84,8 +86,9 @@ jobs:
             :compareRelease --github --reports=all --export-match
       - name: Generate Version 🔢
         if: github.event_name == 'push'
-        # Keep suppression off until a stable Fingerprint 6 baseline replays on Linux.
-        run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot=false --scan
+        env:
+          FORCE_SNAPSHOT: ${{ steps.fingerprint.outcome == 'success' && env.FINGERPRINT_MATCHES_PREVIOUS == 'true' }}
+        run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$FORCE_SNAPSHOT" --scan
       - name: Build 🔨
         if: github.event_name == 'push'
         run: |

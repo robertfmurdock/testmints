@@ -71,11 +71,28 @@ Build and attach the candidate's evidence at the candidate version.
   This cross-platform comparison cannot establish a Linux baseline.
 - JDK 21 `./gradlew check -q --console=plain`, JavaScript `npm run check`,
   actionlint 1.7.12 and `git diff --check` passed. No publication or upload.
+- 2027-01-01 — After RoB pushed `601a12ca`, the release step in
+  [Linux run 53153104850](https://github.com/robertfmurdock/testmints/actions/runs/53153104850)
+  published [12.9.2](https://github.com/robertfmurdock/testmints/releases/tag/12.9.2).
+  Verified the annotated tag points to the pushed commit. Downloaded all
+  five assets and checked their sizes and SHA-256 digests against GitHub.
+  Both TSV headers and the packaged npm manifest identify 12.9.2. The
+  aggregate log identifies Fingerprint 6.0.0 for all four builds.
+- Replayed a fresh archive of that commit in an isolated Linux x86-64
+  container with Temurin 21. Docker killed the first Gradle daemon under
+  memory pressure. Retried in the same container with one worker, a 2350m
+  heap and in-process Kotlin compilation. At `-Pversion=12.9.2`,
+  `:compareRelease --directory=/baseline --reports=all --export-match`
+  reported a match and exported true. All four regenerated fingerprint
+  files were byte-identical to the hosted copies.
+- Enabled match-based suppression after replay. Check the comparison step's
+  outcome before using its export because Actions tolerates a failed step.
+  The publishing run used the transition setting. The enabled condition
+  will first run on a subsequent push.
 
 ## Outcome
 
-Local comparison and candidate validation are wired. Snapshot forcing stays
-off. After the first stable release built with Fingerprint 6, verify its
-five hosted assets and replay the release revision at its own version on
-a clean Linux runner. Record the tag and run here before enabling suppression
-only on a successful comparison with an explicit match.
+12.9.2 is the first verified Fingerprint 6 baseline. Local and CI comparisons
+use the same published plugin. CI forces a snapshot only when comparison
+succeeds and explicitly exports a match. Differences, unavailable evidence
+and failed comparisons leave normal version calculation in control.
