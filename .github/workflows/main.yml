@@ -101,7 +101,18 @@ jobs:
       - name: Build 🔨
         if: github.event_name == 'push'
         run: |
-          ./gradlew \
+          # Give the monitor its own process group so cleanup also stops sleep.
+          set -m
+          while true; do
+            free -m
+            df -h .
+            sleep 15
+          done &
+          monitor=$!
+          set +m
+          trap 'kill -- "-$monitor" 2>/dev/null || true' EXIT
+
+          ./gradlew --max-workers=2 \
           assemble \
           check \
           -Pversion=${{ env.TAGGER_VERSION }} \
