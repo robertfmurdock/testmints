@@ -2,6 +2,6 @@
 	"**/mocha/serialize-javascript": "7.1.7",
 	"**/mocha/diff": "8.0.4",
 	"**/mocha/glob": "14.0.9",
-	"**/mocha/js-yaml": "4.3.3",
-	"**/minimatch": "11.0.31"
+	"**/mocha/js-yaml": "4.4.0",
+	"**/minimatch": "11.0.33"
 }
