@@ -20,10 +20,21 @@ as you go. Leave a clear next step when pausing.
 ## Start
 
 Before splitting work, ask **If every other proposed card were abandoned
-tomorrow, would we still be happy to have completed this one?** Aim for
-cards that can be implemented and verified in any order. Keep steps that
-only deliver value together on one card. If a dependency is unavoidable,
-name it and explain why.
+tomorrow, would we still be happy to have completed this one?** Give each
+card one useful outcome. One contributor owns delivery and verification
+across the modules involved. Keep steps that only deliver value together
+on one card.
+
+Aim for cards that can be played in any order. When two cards need the
+same change, either contributor can deliver it first. Coordinate overlapping
+edits and reuse the change and applicable evidence once it lands.
+
+Before requiring an order, look for a smaller useful outcome or an existing
+API that lets the work proceed independently. If a follow-up really must
+wait, make **creating the follow-up card** a deliverable of the current
+card. In its Plan, name the missing capability, why proceeding now would
+be unsafe and what observable result will let the follow-up start. Leave
+the follow-up out of the queue until then.
 
 An experiment can earn its own card through what we learn. Describe the
 idea, who would use it and what trying it could teach us. Test the behavior
@@ -65,6 +76,12 @@ apply the [final suite review](TESTING.md#review-the-final-suite-twice).
 After fixes, repeat affected reviews and [verification](GRADLE.md#verification).
 Put lasting conventions in the relevant [repository guidance](../../AGENTS.md)
 when in scope. Keep the card as evidence of what happened.
+
+Before archiving, check the Plan for follow-ups. Create each newly playable
+card using the implementation and evidence now available. Link it from the
+current card's Outcome. If the findings made a follow-up unnecessary,
+record why. For a longer sequence, leave each subsequent card to the
+contributor who delivers its immediate prerequisite.
 
 Record the outcome and verification. Run
 `./gradlew findWorkCardReferences --card=MINT-1 -q` and search for the filename
