@@ -82,6 +82,27 @@ class RunsTest {
     }
 
     @Test
+    fun partialTimingsNameTheMissingPhasesOnEachSideAndStayOutOfTheRankings() = setup(object {
+        val before = runOf(
+            board("edit", setup = 800.milliseconds, exercise = 20.milliseconds),
+            open,
+            save.copy(timings = listOf(null, null, 5_000, 0)),
+        )
+        val after = runOf(
+            board("edit", setup = 600.milliseconds, exercise = 20.milliseconds),
+            open.copy(timings = listOf(0, 32_000, null, null)),
+            save,
+        )
+    }) exercise {
+        compareRuns(before, after)
+    } verify { report ->
+        assertContains(report, "Boards / open — passed → passed (missing verify, cleanup)")
+        assertContains(report, "Boards / save — passed (missing setup, exercise) → passed")
+        assertContains(report, "1 compared by setup change")
+        assertContains(report.lines().single { " | setup " in it }, "Boards / edit | setup -200 ms")
+    }
+
+    @Test
     fun excludedTestsKeepTheOutcomesFromBothRuns() = setup(object {
         val edit = open.copy(name = "edit")
         val share = open.copy(name = "share")
@@ -91,7 +112,7 @@ class RunsTest {
             open.copy(outcome = "failed"),
             open,
             save.copy(outcome = "retry"),
-            edit.copy(outcome = "failed"),
+            edit.copy(outcome = "failed", timings = listOf(null, null, null, null)),
             share.copy(outcome = "skipped"),
             close.copy(outcome = "failed"),
         )
@@ -100,7 +121,7 @@ class RunsTest {
     } verify { report ->
         assertContains(report, "Boards / open — passed → ambiguous (failed, passed)")
         assertContains(report, "Boards / save — passed → retry")
-        assertContains(report, "Boards / edit — passed (missing timings) → failed")
+        assertContains(report, "Boards / edit — passed (missing timings) → failed (missing timings)")
         assertContains(report, "Boards / share — passed → skipped")
         assertContains(report, "Boards / close — passed → failed")
         assertFalse(" | setup " in report)

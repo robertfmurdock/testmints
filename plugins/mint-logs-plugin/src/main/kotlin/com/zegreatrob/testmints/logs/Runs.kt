@@ -112,8 +112,13 @@ internal fun inspectRun(run: MintRun): String = buildString {
 
 private fun List<MintResult>.summary(): String {
     val test = singleOrNull() ?: return "ambiguous (${joinToString { it.outcome }})"
-    if (test.timings.complete()) return test.outcome
-    return "${test.outcome} (${test.untimedReason ?: "missing timings"})"
+    val timings = test.timings
+    if (timings.complete()) return test.outcome
+    if (timings == null || timings.all { it == null }) {
+        return "${test.outcome} (${test.untimedReason ?: "missing timings"})"
+    }
+    val missing = phases.filterIndexed { index, _ -> timings[index] == null }
+    return "${test.outcome} (missing ${missing.joinToString()})"
 }
 
 private fun List<MintResult>.sample() = singleOrNull()
