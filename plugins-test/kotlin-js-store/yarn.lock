@@ -2,10 +2,10 @@
 # yarn lockfile v1
 
 
-"@isaacs/nonrecursive-glob-match@^1.1.14":
-  version "1.1.14"
-  resolved "https://registry.yarnpkg.com/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.14.tgz#9e00a89a7b2e5a6c961d438708c6bee4e174cee9"
-  integrity sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==
+"@isaacs/nonrecursive-glob-match@^1.1.15":
+  version "1.1.15"
+  resolved "https://registry.yarnpkg.com/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.15.tgz#3e7b69a0a80810c81f70c3323bbce4388eed9b1a"
+  integrity sha512-k5L4bTNYePBv0vodIwXOLYyhJRHKI+V0imNgqVNZSAPf7m7Lsrt+4LwmiPAUAkFeNl/d5/V9c59S/IPSreedNg==
 
 ansi-regex@^5.0.1:
   version "5.0.1"
@@ -176,10 +176,10 @@ is-unicode-supported@^0.1.0:
   resolved "https://registry.yarnpkg.com/is-unicode-supported/-/is-unicode-supported-0.1.0.tgz#3f26c76a809593b52bfa2ecb5710ed2779b522a7"
   integrity sha512-knxG2q4UC3u8stRGyAVJCOdxFmv5DZiRcdlIaAQXAbSfJya+OhopNotLQrstBhququ4ZpuKbDc/8S6mgXgPFPw==
 
-"js-yaml@>=4.3.3 <5.0.0", js-yaml@^4.1.0:
-  version "4.3.3"
-  resolved "https://registry.yarnpkg.com/js-yaml/-/js-yaml-4.3.3.tgz#05026444ba28c5fcb391f1cc6a318784b9f26687"
-  integrity sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==
+"js-yaml@>=4.4.0 <5.0.0", js-yaml@^4.1.0:
+  version "4.4.0"
+  resolved "https://registry.yarnpkg.com/js-yaml/-/js-yaml-4.4.0.tgz#f42f1d2ba888ba8ef90a121bc67c1c15164af778"
+  integrity sha512-ueUSLMLi98L0BDVu8LWRVFEfiveX33Y6X6OWk8opyvsJ+6SIYeRjipZfhCAbLEab4MYqn++ZVz/4JVaAE0aWAA==
   dependencies:
     argparse "^2.0.1"
 
@@ -208,12 +208,12 @@ lru-cache@^11.0.0:
   resolved "https://registry.yarnpkg.com/lru-cache/-/lru-cache-11.5.4.tgz#6073dda1feb2a438e568f791fd13fffa223be76f"
   integrity sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw==
 
-"minimatch@>=11.0.31 <12.0.0", minimatch@^11.0.8, minimatch@^9.0.5:
-  version "11.0.31"
-  resolved "https://registry.yarnpkg.com/minimatch/-/minimatch-11.0.31.tgz#0ed6471cfdd89d4ea5cf999582a5f8fc65d6ca76"
-  integrity sha512-0VVQGntbs5RFfnaw6ANgBB/l2Vxwxah4TK+yhXnTkpSpnQiBksd+msHqiZj3qhn3iTwZpFWTXZPfnOQCMTtcfA==
+"minimatch@>=11.0.33 <12.0.0", minimatch@^11.0.8, minimatch@^9.0.5:
+  version "11.0.33"
+  resolved "https://registry.yarnpkg.com/minimatch/-/minimatch-11.0.33.tgz#91028d3b896cfebc27c00d646cefb2d50d8ddcf2"
+  integrity sha512-c3tJtUdqWVMukGJK5Zuw5Ch4dWm3iUYV6+dnHEiAoXedMbXpXBJiP21ZOiUOlYQmsgvORlVZih5gVlDqGQ0ddw==
   dependencies:
-    "@isaacs/nonrecursive-glob-match" "^1.1.14"
+    "@isaacs/nonrecursive-glob-match" "^1.1.15"
     brace-expansion "^5.1.6"
 
 minipass@^7.1.2, minipass@^7.1.3:
