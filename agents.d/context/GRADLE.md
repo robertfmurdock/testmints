@@ -90,3 +90,50 @@ The [Linux workflow](../../.github/workflows/main.yml) runs versioned
 when assessing packaging. Distinguish local checks, packaged artifacts and
 actual availability to a consumer. Never trigger publication just to collect
 verification evidence.
+
+### Preview Maven and Gradle plugin versions
+
+Use JDK 21 and a clean checkout. Choose a directory outside the checkout
+for the previous release. Put the verified Fingerprint release record at
+`$baseline/release.record` and unpack the matching Maven repository at
+`$baseline/repository/` (with `com/` directly inside). Use the archived
+release files or a verified mirror of the delivered coordinates, including
+both plugin markers, metadata and classified artifacts. Verify checksums
+against trusted release evidence first. Fingerprint 6.0.0 checks that retained
+files exist locally. It cannot authenticate them or prove registry delivery.
+
+If the last verified release used one version throughout and has no record,
+capture one at that revision with the original targets and toolchain.
+For older tags, apply just the Fingerprint 6 upgrade and preview wiring
+locally first. Check the rebuilt files against the verified release before
+using the record. A GitHub aggregate digest alone is insufficient.
+
+```sh
+baseline=/absolute/path/to/previous
+previous=12.9.1
+./gradlew --no-configuration-cache -Pversion="$previous" \
+    :captureUniformRelease --uniform-version="$previous" :preparePublicationAudit
+./gradlew --no-configuration-cache -Pversion="$previous" \
+    :libraries:publish :plugins:publish --dry-run \
+    -I build/publication-audit.gradle -PfingerprintRepository=sonatype
+cp build/uniform.record "$baseline/release.record"
+```
+
+The dry run checks Maven inventory coverage. Keep the same checkout path
+and targets when switching to the proposed revision. Build at the previous
+comparison version so generated plugin sources and metadata remain comparable.
+Supply a fresh version only as the candidate.
+
+```sh
+./gradlew --no-configuration-cache -Pversion="$previous" \
+    -PpublicationBaseline="$baseline" :planSelectivePublication --candidate=12.9.2
+cat build/selective/plan.tsv
+```
+
+Read the coordinate, assigned version, action, reason and producing build,
+project and publication. A `retain` row keeps its previous version. For an
+`advance` row, follow `references` through dependencies, constraints or
+multiplatform links until `files` identifies the changed outputs. If a file
+is missing, restore it from the verified repository and rerun the preview.
+Only use a successful plan. The preview excludes npm, requires no publishing
+credentials and does not stage, upload or change the release workflow.

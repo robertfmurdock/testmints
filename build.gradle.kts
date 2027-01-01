@@ -1,4 +1,5 @@
 import com.zegreatrob.testmints.plugins.publishReleaseCandidate
+import com.zegreatrob.tools.planSelectivePublication
 import com.zegreatrob.tools.workcards.NextWorkCardTask
 import nl.littlerobots.vcu.plugin.versionSelector
 import java.time.LocalDate
@@ -85,9 +86,17 @@ tagger {
     )
 }
 
+val mavenBuilds = listOf("libraries", "plugins")
 fingerprintConfig {
-    includedBuilds = listOf("libraries", "plugins", "javascript")
+    includedBuilds = mavenBuilds + "javascript"
 }
+
+val publicationBaseline = file(providers.gradleProperty("publicationBaseline").getOrElse("build/previous"))
+planSelectivePublication(
+    builds = mavenBuilds,
+    previous = publicationBaseline.resolve("release.record"),
+    repository = publicationBaseline.resolve("repository"),
+)
 
 tasks.generateFingerprint {
     // Other tools share the root plugin package, so its manifest can report "development".
