@@ -65,4 +65,4 @@ tell us whether a phase ran.
 `mintCompare` names missing phases on the affected side of a comparison.
 Complete pairs in the same run still rank. No recording migration is
 needed. Live publication verification remains with
-[MINT-75](../work/MINT-75-selective-libraries.md#outcome).
+[MINT-75](MINT-75-selective-libraries.md#outcome).

@@ -340,9 +340,31 @@ entries below describe superseded wiring. Resume from the Plan above.
   before writing a status. Kept this as rehearsal evidence alongside the
   automated tests for missing history and pending Central responses.
 
+**2027-01-01 — Live delivery and consumer verification**
+
+- The [12.9.4 build](https://github.com/robertfmurdock/testmints/actions/runs/53213410319)
+  used the mixed 12.9.3 baseline and retained all 107 publications.
+  The Mint Logs plugin, its marker and the BOM stayed at 12.9.3.
+  The other 104 stayed at 12.9.2. No Central or Portal upload was needed.
+- Ran `GITHUB_REPOSITORY=robertfmurdock/testmints RELEASE_VERSION=12.9.4 python3 -B gradle/stable_release.py verify`.
+  The read-only check verified the immutable archive digest, 474 signed
+  Central payloads and the corresponding Portal implementations and markers.
+- Copied the [consumer fixture](../../plugins-test/publication/consumer)
+  outside the checkout with an empty Gradle dependency cache and JDK 21.
+  Restricted TestMints plugin resolution to the Portal and libraries to
+  Central. Updated the fixture expectations to the published versions.
+  `verifyActionResolvedClasspaths` applied Action Mint 12.9.2 with BOM
+  12.9.3, ran KSP, compiled the generated wrapper and resolved JVM and JS
+  classpaths. `verifyMintLogsDependencies` applied Mint Logs 12.9.3 and
+  resolved 12.9.2 on JVM and JS test classpaths and the hooks configuration.
+- Installed and imported `@continuous-excellence/testmints-js@latest`
+  (12.9.1) with a fresh npm cache. Compared with the 12.9.4 release
+  tarball. Only the package version and the Work Cards development
+  dependency differed in `package.json`.
+
 ## Outcome
 
-Local implementation and rehearsal complete. The next authorized release
-can exercise the automatic workflow without additional repository setup.
-Verify Central, Portal resolution and npm against the published versions
-and use the immutable archive for the next clean comparison.
+Verified selective delivery and reuse of a mixed release from public
+registries. The Fingerprint 6.0.0 to 6.1.0 metadata change still triggered
+a GitHub release with no registry changes. The comparison policy is open
+in [ze-great-tools#437](https://github.com/robertfmurdock/ze-great-tools/issues/437).
