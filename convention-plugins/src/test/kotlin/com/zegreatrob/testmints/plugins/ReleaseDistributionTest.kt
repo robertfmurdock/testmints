@@ -13,14 +13,28 @@ class ReleaseDistributionTest {
     val directory = TemporaryFolder()
 
     @Test
-    fun whenGitHubPublishesEveryRegistryReceivesTheReleaseAfterPublication() = setup {
+    fun whenGitHubPublishesRegistryWritersRunAfterPublication() = setup {
         releaseBuild()
     } exercise {
         runner.build()
     } verify { result ->
         assertEquals(listOf("release", "githubRelease", "githubReleasePublish"), history.take(3))
-        assertEquals(writers.sorted(), history.drop(3).sorted())
+        assertEquals(writers.sorted(), history.drop(3).dropLast(2).sorted())
+        assertEquals(listOf("recordNpmDelivery", "distributeMaven"), history.takeLast(2))
         assertEquals(TaskOutcome.SUCCESS, result.task(":registries:distributeReleaseNpm")?.outcome)
+    }
+
+    @Test
+    fun whenNpmFailsMavenStillFollowsTheNpmAttemptWithContinue() = setup {
+        releaseBuild("distributeReleaseNpm")
+    } exercise {
+        runner.buildAndFail()
+    } verify { result ->
+        assertEquals(TaskOutcome.FAILED, result.task(":registries:distributeReleaseNpm")?.outcome)
+        assertEquals(
+            listOf("distributeReleaseNpm", "recordNpmDelivery", "distributeMaven"),
+            history.filter { it in setOf("distributeReleaseNpm", "recordNpmDelivery", "distributeMaven") },
+        )
     }
 
     @Test
@@ -48,6 +62,7 @@ class ReleaseDistributionTest {
         "closeSonatypeStagingRepository",
         "releaseSonatypeStagingRepository",
         "publishJvmPublicationToSonatypeRepository",
+        "publishJsPublicationToSonatypeRepository",
         "publishPlugins",
         "distributeReleaseNpm",
     )
@@ -73,6 +88,9 @@ class ReleaseDistributionTest {
             }
             def create = tasks.register('githubRelease')
             tasks.register('githubReleasePublish') { dependsOn create }
+            tasks.register('recordNpmDelivery') { doLast { history << 'recordNpmDelivery\n' } }
+            tasks.register('distributeMaven') { doLast { history << 'distributeMaven\n' } }
+            com.zegreatrob.testmints.plugins.ReleaseDistributionKt.distributeAfterPublication(project)
             ['release', 'githubRelease', 'githubReleasePublish'].each { step ->
                 tasks.named(step) {
                     doLast {
@@ -95,6 +113,7 @@ class ReleaseDistributionTest {
                 owner.tasks.register(writer) {
                     doLast {
                         history << writer + '\n'
+                        if (writer == '$failAt') throw new GradleException('planned failure')
                         if (writer == 'distributeReleaseNpm') assert inputs.files.singleFile.text == 'verified package'
                     }
                 }

@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -13,7 +14,7 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 
 from publication_inventory import inventory, is_marker, require, verify_marker
-from publication_release import assignments, restore
+from publication_release import assignments, release_sha, restore
 
 DEFERRED = "Awaiting first submission"
 CLEARED = "Tools Portal retry cleared"
@@ -120,7 +121,22 @@ if __name__ == "__main__":
     folder, command, *arguments = sys.argv[1:]
     location = Path(folder)
     release = os.environ["RELEASE_VERSION"]
-    if command == "record":
+    require(re.fullmatch(r"\d+\.\d+\.\d+", release), release)
+    if command == "history":
+        sha = release_sha(release)
+        states = history(release, sha)
+        (location / "commit").write_text(sha)
+        (location / "history").write_text("".join(f"{name}\t{state}\n" for name, state in states.items()))
+    elif command == "npm-check":
+        sha = release_sha(release)
+        completed = history(release, sha).get("npm") == "SUCCESS"
+        if os.environ.get("NPM_RETRY_TARGET"):
+            require(not completed, "npm delivery already completed")
+            require(os.environ["GITHUB_RUN_ATTEMPT"] == "1", "Authorize a retry in a new dispatch")
+        with open(os.environ["GITHUB_ENV"], "a") as env:
+            print(f"RELEASE_SHA={sha}", file=env)
+            print(f"NPM_COMPLETED={str(completed).lower()}", file=env)
+    elif command == "record":
         record(release, os.environ["RELEASE_SHA"], *arguments)
     elif command == "central":
         central(location)

@@ -7,11 +7,13 @@ import com.zegreatrob.tools.PublishedModule
 import com.zegreatrob.tools.PublishedOrigin
 import com.zegreatrob.tools.archive.recoverSelectiveArchive
 import com.zegreatrob.tools.archive.requiredPublications
+import org.gradle.process.ExecOperations
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.zip.ZipEntry
@@ -88,13 +90,18 @@ internal class ApprovedRelease(
     }
 }
 
-private class HostedRegistries(private val directory: File) : Registries {
+private class HostedRegistries(
+    private val exec: ExecOperations,
+    private val directory: File,
+    private val variables: Map<String, String>,
+) : Registries {
     private val client = HttpClient.newHttpClient()
 
     fun run(vararg args: String) {
-        val process = ProcessBuilder("python3", "-B", "gradle/registry.py", directory.absolutePath, *args)
-            .inheritIO().start()
-        check(process.waitFor() == 0) { "Failed to ${args.first()}. Inspect delivery history before retry." }
+        exec.exec {
+            environment(variables)
+            commandLine("python3", "-B", "gradle/registry.py", directory, *args)
+        }
     }
 
     override fun central(files: Map<String, ByteArray>) {
@@ -137,22 +144,45 @@ internal fun recoverApprovedRelease(archive: File, version: String, approval: St
     return ApprovedRelease(verified.requiredPublications(destination.resolve("repository")), version)
 }
 
-fun main(args: Array<String>) {
-    val (path, version, approval, action) = args
-    val directory = File(path)
+fun ExecOperations.distributeMaven(version: String, action: String, plugin: String, paused: Boolean, expected: String?) {
+    val directory = Files.createTempDirectory("distribution").toFile()
+    try {
+        val operation = if (action == "verify") "verify" else "download"
+        exec { commandLine("python3", "-B", "gradle/publication_release.py", operation, version, directory) }
+        if (action == "verify") return
+        exec {
+            environment("RELEASE_VERSION", version)
+            commandLine("python3", "-B", "gradle/registry.py", directory, "history")
+        }
+        deliver(directory, version, action, plugin, paused, expected)
+    } finally {
+        directory.deleteRecursively()
+    }
+}
+
+private fun ExecOperations.deliver(directory: File, version: String, action: String, plugin: String, paused: Boolean, expected: String?) {
+    val approval = directory.resolve("approval").readText()
+    val sha = directory.resolve("commit").readText()
+    if (action == "release") {
+        require(approval == expected && sha == System.getenv("GITHUB_SHA")) { "Published release changed" }
+    }
     val release = recoverApprovedRelease(directory.resolve("publications.zip"), version, approval, directory.resolve("verified"))
     val history = directory.resolve("history").readLines().associate {
         val (name, state) = it.split('\t')
         name to DeliveryState.valueOf(state)
     }
-    val hosted = HostedRegistries(directory)
+    val hosted = HostedRegistries(
+        this,
+        directory,
+        mapOf("PUBLICATION_APPROVAL" to approval, "RELEASE_SHA" to sha, "RELEASE_VERSION" to version),
+    )
     release.deliver(
         hosted, history,
         { name, state -> hosted.run("record", name, state.name) },
         stagingClear = action == "staging-clear",
-        clear = if (action == "cleared") args[4] else null,
-        accepted = if (action == "accepted") args[4] else null,
+        clear = plugin.takeIf { action == "cleared" },
+        accepted = plugin.takeIf { action == "accepted" },
         fresh = action == "release",
-        paused = args[5].toBooleanStrict(),
+        paused = paused,
     )
 }

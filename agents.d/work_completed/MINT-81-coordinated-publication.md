@@ -37,7 +37,7 @@ work.
    with `libraries` and `plugins`. Keep JavaScript in aggregate comparison.
    Supply the reviewed 12.9.2 manifest digest for pre-archive origins.
    Never bootstrap over a missing release.
-2. Adjust [the release driver](../../gradle/stable_release.py) so the
+2. Adjust [the release driver](https://github.com/robertfmurdock/testmints/blob/f75b4735e9c7877124aa38e706e44a0cebe69e92/gradle/stable_release.py) so the
    restored baseline outlives staging. Check the typed planner inputs used
    by `checkPublicationSelection` in [the root build](../../build.gradle.kts)
    outside planning. Let coordinated staging write the ZIP once.

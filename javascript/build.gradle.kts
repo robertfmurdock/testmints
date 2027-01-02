@@ -37,6 +37,21 @@ node {
     npmInstallCommand.set("ci")
 }
 
+// Tools launches npm by name in the next Actions step. Reuse the checked toolchain.
+tasks.register<Exec>("exportPublishingNpm") {
+    dependsOn("npmSetup")
+    val pin = node.npmVersion.get()
+    val bin = node.npmWorkDir.get().asFile.resolve("npm-v$pin/bin")
+    val path = providers.environmentVariable("GITHUB_PATH")
+    val reported = java.io.ByteArrayOutputStream()
+    commandLine(bin.resolve("npm"), "--version")
+    standardOutput = reported
+    doLast {
+        require(reported.toString().trim() == pin) { "Expected npm $pin" }
+        File(path.get()).appendText("$bin\n")
+    }
+}
+
 tasks.withType<NpmTask>().configureEach {
     inputs.property("nodeVersion", node.version)
     inputs.property("npmVersion", node.npmVersion)

@@ -23,6 +23,20 @@ fun Project.publishReleaseCandidate(candidate: Provider<RegularFile>) {
     }
 }
 
+// With --continue, a failed npm attempt still leaves the Maven release deliverable.
+// A failed GitHub publication must block both the status writer and Maven.
+fun Project.distributeAfterPublication() {
+    tasks.named("recordNpmDelivery").configure {
+        dependsOn("githubReleasePublish")
+        mustRunAfter("publish")
+    }
+    tasks.named("distributeMaven").configure {
+        dependsOn("githubReleasePublish")
+        mustRunAfter("recordNpmDelivery")
+    }
+    tasks.named("release").configure { finalizedBy("recordNpmDelivery", "distributeMaven") }
+}
+
 fun Project.publishedRelease(): Provider<out Configuration> {
     val dependencies = configurations.dependencyScope("releaseDependencies")
     this.dependencies.add(dependencies.name, "com.zegreatrob.testmints:testmints-root:$version")

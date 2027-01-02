@@ -45,13 +45,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Verify JavaScript import history
-        if: github.event_name == 'push'
-        run: |
-          import=7c8a003c2a367d8bb5a14bdc8cd65f003dc60883
-          git merge-base --is-ancestor "$import" HEAD
-          test "$(git rev-parse "$import^2")" = 9708b4b745789b787693a07953bc218ef3063fd7
-          test "$(git rev-parse "$import:javascript")" = "$(git rev-parse "$import^2^{tree}")"
       - name: Set Up Git User
         if: github.event_name == 'push'
         run: |
@@ -91,24 +84,11 @@ jobs:
         if: github.event_name == 'push'
         run: |
           PREVIOUS_VERSION=$(./gradlew previousVersion -q)
-          result=$(mktemp)
-          trap 'rm -f "$result"' EXIT
-          GITHUB_OUTPUT="$result" ./gradlew -q -Pversion="${PREVIOUS_VERSION:?}" \
-            -PfingerprintReleaseDecision=true :compareRelease --github --reports=all
-          snapshot=$(awk '
-            !/^[A-Za-z_][A-Za-z0-9_-]*=/ { invalid = 1 }
-            /^decision=/ { count++; decision = $0 }
-            END {
-              if (invalid || count != 1) exit 1
-              if (decision == "decision=unchanged") print "true"
-              else if (decision == "decision=changed") print "false"
-              else exit 1
-            }
-          ' "$result") || {
-            echo "Expected one changed or unchanged Fingerprint decision" >&2
-            exit 1
-          }
-          ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$snapshot" --scan
+          [[ "$PREVIOUS_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "PREVIOUS_VERSION=$PREVIOUS_VERSION" >> "$GITHUB_ENV"
+          GITHUB_OUTPUT=$(mktemp) ./gradlew --no-configuration-cache -Pversion="$PREVIOUS_VERSION" \
+            -PfingerprintReleaseDecision=true -PexportToGithub=true \
+            :compareRelease --github --reports=all :calculateVersion --scan
       - name: Build 🔨
         if: github.event_name == 'push'
         run: |
@@ -123,56 +103,35 @@ jobs:
           set +m
           trap 'kill -- "-$monitor" 2>/dev/null || true' EXIT
 
-          ./gradlew --max-workers=2 \
-          assemble \
-          check \
-          -Pversion=${{ env.TAGGER_VERSION }} \
-          --scan
+          ./gradlew --max-workers=2 :checkRelease --no-configuration-cache -Pversion="$TAGGER_VERSION" --scan
       - uses: actions/upload-artifact@v7
         if: always() && github.event_name == 'push'
         with:
           name: ci-evidence
           path: build/dashboard/test-summary.json
-      - uses: actions/upload-artifact@v7
-        if: always() && github.event_name == 'push'
-        with:
-          name: javascript-ci-evidence
-          path: javascript/check-results/test-summary.json
-      - name: Release snapshot
-        if: github.event_name == 'push' && contains(env.TAGGER_VERSION, 'SNAPSHOT')
-        run: ./gradlew release -Pversion="$TAGGER_VERSION" --scan --no-configuration-cache
+      - name: Plan and sign Maven publications
+        if: github.event_name == 'push' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')
+        run: |
+          ./gradlew --no-configuration-cache -Pversion="$COMPARISON_VERSION" :planSelectivePublication --candidate="$TAGGER_VERSION"
+          ./gradlew --no-configuration-cache -Pversion="$COMPARISON_VERSION" :stageSelectivePublication -PselectiveKeyring="$ORG_GRADLE_PROJECT_publicationBaseline/release.gpg"
+      - name: Prepare npm recovery
+        if: github.event_name == 'workflow_dispatch' && inputs.recovery == 'npm'
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RETRY_TARGET: ${{ inputs.npm-retry-target }}
+        run: ./gradlew --no-configuration-cache :prepareNpmRecovery -Pversion="$RELEASE_VERSION"
       - name: Release and distribute
-        if: >-
-          github.ref == 'refs/heads/master' &&
-          ((github.event_name == 'push' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')) ||
-           github.event_name == 'workflow_dispatch')
         env:
           RELEASE_VERSION: ${{ inputs.version || env.TAGGER_VERSION }}
           RECOVERY: ${{ inputs.recovery }}
           PLUGIN_ID: ${{ inputs.plugin }}
           NPM_RETRY_TARGET: ${{ inputs.npm-retry-target }}
-          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
-          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+          TESTMINTS_NPM_DELIVERY: ${{ github.event_name == 'push' && 'fresh' || 'recover' }}
+          GRADLE_PUBLISH_KEY: ${{ github.ref == 'refs/heads/master' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ github.ref == 'refs/heads/master' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.GRADLE_PUBLISH_SECRET }}
         run: |
-          if [[ -n "$NPM_RETRY_TARGET" && ( "$RECOVERY" != npm || "$GITHUB_RUN_ATTEMPT" != 1 ) ]]; then
-            echo "Authorize an npm retry in a new npm recovery dispatch" >&2
-            exit 1
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == push || -n "$NPM_RETRY_TARGET" ]]; then
-            npm_version=$(node -p 'require("./javascript/package.json").packageManager.replace(/^npm@/, "")')
-            [[ "$npm_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-            npm_prefix=$(mktemp -d)
-            trap 'rm -rf "$npm_prefix"' EXIT
-            npm install --global --prefix "$npm_prefix" --ignore-scripts "npm@$npm_version"
-            export PATH="$npm_prefix/bin:$PATH"
-            test "$(npm --version)" = "$npm_version"
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            python3 -B gradle/stable_release.py release
-          else
-            case "$RECOVERY" in npm|verify|deliver|staging-clear|cleared|accepted) ;; *) exit 1 ;; esac
-            python3 -B gradle/stable_release.py "$RECOVERY"
-          fi
+          ./gradlew ${{ github.event_name == 'push' && ':release' || ':recoverRelease' }} \
+            -Pversion="$RELEASE_VERSION" --no-configuration-cache --no-daemon --continue
       - name: Update Contributions
         if: github.event_name == 'push'
         uses: robertfmurdock/coupling-contribution-action@v3
@@ -189,10 +148,7 @@ jobs:
         if: always() && github.event_name == 'push'
         with:
           name: test-output
-          path: |
-            build/test-output/
-            convention-plugins/build/test-results/test/
-            convention-plugins/build/reports/tests/test/
+          path: build/test-output/
       - name: Push result to Testspace server
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
