@@ -112,6 +112,16 @@ work.
   The latter two checks began from a successful stage and confirmed its
   approval receipt was revoked even though the old ZIP remained on disk.
 
+- Integrated `checkPublicationSelection`, `checkPluginMetadata` and
+  `checkPluginConsumer` passed. On this Mac the initial full check hit
+  the Kotlin/Native lock in the nested `stagePluginPublication` build.
+  Running that task with a writable `KONAN_DATA_DIR` built the fixture.
+  The full JDK 21 `check --no-daemon --no-build-cache --max-workers=4`
+  then passed in the same clean checkout. It reused the fixture and the
+  successful test outputs, including 199 JavaScript tests and the 14
+  delivery examples. Plugin selection, metadata and the clean consumer
+  checks ran on the integrated build.
+
 ## Outcome
 
 Tools owns coordinated Maven planning, archive creation and delivery
