@@ -90,8 +90,8 @@ plugin or compile the generated API as appropriate. Check existing
 [plugin tests](../../plugins-test) before adding a harness.
 
 The [Linux workflow](../../.github/workflows/main.yml) runs versioned
-`check` separately from `release`. It includes `assemble` and,
-for stable versions, the packaged npm consumer checks. Reproduce relevant version inputs
+`check` separately from `release`. Every push runs `assemble` and the
+packaged npm consumer checks. Reproduce relevant version inputs
 when assessing packaging. Distinguish local checks, packaged artifacts and
 actual availability to a consumer. Never trigger publication just to collect
 verification evidence.
@@ -198,20 +198,24 @@ verify delivery with a fresh fetch into a separate directory. Local staging does
 
 ### Automatic stable releases
 
+Snapshots rehearse the stable publication on every push. Use JDK 21, GnuPG
+with `gpgv`, and a fresh checkout with full tag history. Keep the same
+workspace across all four requests.
+
 The [Build workflow](../../.github/workflows/main.yml) serializes pushes
 and manual recovery by ref. Keep the built-in token with `contents: write`,
 `statuses: write` and `id-token: write`, plus the existing signing and registry
-secrets in Actions. Use the same checkout throughout.
+secrets in Actions.
 
 1. Run `./gradlew determineReleaseVersion` in decision mode at the tag
    selected by `:previousVersion`. Give Fingerprint a fresh `GITHUB_OUTPUT`
    file. `:calculateVersion` waits for Fingerprint's report and forces a
    snapshot on a verified match. Missing or ambiguous decisions fail the build.
-   For a stable candidate, [`preparePublicationBaseline`](../../convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/ReleaseBaseline.kt)
+   [`preparePublicationBaseline`](../../convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/ReleaseBaseline.kt)
    restores the previous immutable release and verifies the signed registry files.
-   Keep the original Maven comparison version, previous tag and peeled commit
-   available through staging and tagging.
-2. For a stable candidate, run `./gradlew planPublication`. It runs
+   It saves the previous tag, peeled commit and original Maven comparison
+   version in `build/previous/comparison` for subsequent Gradle requests.
+2. Run `./gradlew planPublication -Pversion="$TAGGER_VERSION"`. It runs
    `:planSelectivePublication` and `:stageSelectivePublication` in separate
    builds at the comparison version. Fingerprint reads the plan while
    configuring staging. Check the version and reason
@@ -220,13 +224,23 @@ secrets in Actions. Use the same checkout throughout.
    signatures against the [trusted key](../../gradle/publication-key.asc)
    (`7DABA074279AF589474022C770AE01B343287D2F`). The reviewed 12.9.2 report
    authenticates pre-archive coordinates. Later origins require immutable
-   archives. Successful staging exports the approved ZIP digest.
-3. Run `./gradlew check` at the selected version. This includes assembly and
-   tests, plus the packaged npm consumer checks for a stable candidate.
-   Failed checks stop the workflow before any tag or registry write.
-4. Run `./gradlew release` for snapshot publication or a stable release
-   at the candidate version with `--continue`
-   and a fresh Gradle process. The master head, latest release, checkout,
+   archives. For snapshots, Gradle removes `-SNAPSHOT` for planning and
+   advances the patch if that would reuse the previous tag. It generates
+   a disposable signing key, adds its public key to a temporary copy of
+   the trusted keyring and stages locally. The ZIP and digest go under
+   `build/rehearsal/`. Stable staging uses the release key and leaves
+   `build/publications.zip` with its digest under `build/stable/`.
+3. Run `./gradlew check -PpublicationBuild -Pversion="$TAGGER_VERSION"`.
+   Assembly and tests use the actual version. The isolated npm consumers
+   install a tarball with the snapshot suffix removed. A successful check
+   verifies the ZIP against the staged digest and records the checked
+   version and digest in the corresponding directory.
+4. Run `./gradlew release -PpublicationBuild -Pversion="$TAGGER_VERSION"`
+   with `--continue` and a fresh Gradle process. Snapshot writers recheck
+   the rehearsal and publish only the original snapshot version to Sonatype.
+   The following steps apply only to stable versions.
+
+   The master head, latest release, checkout,
    staged digest and published tag must match. GitHub receives the ZIP,
    uniform comparison evidence and npm tarball. GitHub publication gates
    npm, its status and Maven delivery. A failed npm attempt fails the job
@@ -238,7 +252,8 @@ Look for `distribution/<version>/Central`, `distribution/<version>/Portal/<plugi
 and `distribution/<version>/npm`. The newest status for each exact context
 wins. Central and Portal record pending before submitting, then success
 after acceptance. A pending status described as `Awaiting first submission`
-means the upload has yet to start, including during a quota pause.
+means the upload has yet to start. Recovery still recognizes destinations
+deferred during the former quota pause.
 
 ### Recover a published release
 

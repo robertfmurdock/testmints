@@ -147,7 +147,7 @@ val summarize = tasks.register<NpmTask>("summarize") {
 }
 npmCheck.configure { finalizedBy(summarize) }
 
-val releaseVersion = providers.gradleProperty("version")
+val releaseVersion = providers.gradleProperty("version").map { it.removeSuffix("-SNAPSHOT") }
 val releaseTarball = releaseVersion.map { ".release/continuous-excellence-testmints-js-$it.tgz" }
 val packRelease = tasks.register<NpmTask>("packRelease") {
     group = "publishing"
@@ -185,11 +185,16 @@ abstract class RecoveryTools {
     abstract val operations: ExecOperations
 }
 
-tasks.register("prepareNpmRecovery") {
+val recoveryState = layout.buildDirectory.dir("npm/recovery")
+val prepareNpmRecovery = tasks.register("prepareNpmRecovery") {
     val exec = objects.newInstance<RecoveryTools>().operations
-    val state = layout.buildDirectory.dir("npm/recovery").get().asFile
+    val state = recoveryState.get().asFile
     val version = releaseVersion
     val retry = retryTarget != null
+    inputs.property("version", version)
+    inputs.property("retry", retry)
+    outputs.dir(recoveryState)
+    outputs.upToDateWhen { false }
     doLast {
         state.deleteRecursively()
         exec.prepareNpmRecovery(version.get(), retry, state)
@@ -210,9 +215,8 @@ val verifyNpmAsset = tasks.register<NodeTask>("verifyNpmAsset") {
     } else {
         args.set(approval.map { output -> listOf(output.asFile.absolutePath) })
         if (deliveryMode == "recover") {
-            val state = layout.buildDirectory.dir("npm/recovery")
-            dependsOn("prepareNpmRecovery")
-            environment.put("RELEASE_SHA", providers.fileContents(state.map { it.file("commit") }).asText)
+            inputs.files(prepareNpmRecovery)
+            environment.put("RELEASE_SHA", providers.fileContents(recoveryState.map { it.file("commit") }).asText)
         }
     }
 }

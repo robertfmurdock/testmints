@@ -188,9 +188,10 @@ class DeliveryTest {
     }
 
     @Test
-    fun whenQuotaResumesDeferredDestinationsAreDeliveredOnce() = setup(release()) {
-        attempt(fresh = true, paused = true).getOrThrow()
-        assertTrue(uploads.isEmpty() && submissions.isEmpty())
+    fun whenDestinationsWereDeferredRecoveryDeliversEachOnce() = setup(release()) {
+        statuses["Central"] = DeliveryState.DEFERRED
+        statuses["Portal/$action"] = DeliveryState.DEFERRED
+        statuses["Portal/$logs"] = DeliveryState.DEFERRED
     } exercise {
         attempt().getOrThrow()
         attempt().getOrThrow()
@@ -254,9 +255,8 @@ class DeliveryTest {
             stagingClear: Boolean = false,
             accepted: String? = null,
             fresh: Boolean = false,
-            paused: Boolean = false,
         ) = runCatching {
-            ApprovedRelease(modules, "2").deliver(this, statuses.toMap(), statuses::put, stagingClear, clear, accepted, fresh, paused)
+            ApprovedRelease(modules, "2").deliver(this, statuses.toMap(), statuses::put, stagingClear, clear, accepted, fresh)
         }
 
         override fun central(files: Map<String, ByteArray>) {

@@ -1,6 +1,7 @@
 import com.zegreatrob.testmints.plugins.PublicationInventory
 import com.zegreatrob.testmints.plugins.prepareBaseline
 import com.zegreatrob.testmints.plugins.recordNpmDelivery
+import com.zegreatrob.testmints.plugins.releaseEvidence
 import com.zegreatrob.testmints.plugins.verifyPluginMetadata
 import com.zegreatrob.testmints.plugins.verifyReleaseHead
 import com.zegreatrob.tools.tagger.CalculateVersion
@@ -15,9 +16,8 @@ import com.zegreatrob.tools.selectivePublication
 import com.zegreatrob.tools.workcards.NextWorkCardTask
 import nl.littlerobots.vcu.plugin.versionSelector
 import java.nio.file.Files
-import java.security.MessageDigest
-import java.time.LocalDate
-import java.time.ZoneOffset
+import com.zegreatrob.testmints.plugins.PlanPublication
+import com.zegreatrob.testmints.plugins.verifiedDigest
 
 plugins {
     // Load Fingerprint first so the shared Tools package has its implementation version.
@@ -80,18 +80,21 @@ dashboardTestSummary {
     )
 }
 
-val requestedTasks = gradle.startParameter.taskNames.map { it.removePrefix(":") }
 val recovery = providers.environmentVariable("GITHUB_EVENT_NAME").orNull == "workflow_dispatch"
-if (!recovery) pluginManager.apply("com.zegreatrob.tools.tagger")
-val stable = !version.toString().contains("SNAPSHOT")
+val stable = !version.toString().endsWith("-SNAPSHOT")
+val taggerEnabled = !recovery && (stable || !providers.gradleProperty("version").isPresent)
+if (taggerEnabled) pluginManager.apply("com.zegreatrob.tools.tagger")
 val npmCandidate = layout.projectDirectory.file(
     providers.gradleProperty("version").map { "javascript/.release/continuous-excellence-testmints-js-$it.tgz" },
 )
 if (!recovery && stable) publishReleaseCandidate(npmCandidate)
-val approvedArchive = layout.buildDirectory.file("publications.zip")
-val approval = providers.environmentVariable("PUBLICATION_APPROVAL")
+val publicationDirectory = layout.buildDirectory.dir(if (stable) "stable" else "rehearsal")
+val approvedArchive = if (stable) layout.buildDirectory.file("publications.zip") else publicationDirectory.map { it.file("publications.zip") }
+val stagedReceipt = publicationDirectory.map { it.file("staged") }
+val checked = publicationDirectory.map { it.file("checked") }
+val publicationBuild = providers.gradleProperty("publicationBuild").isPresent && !recovery
 
-if (!recovery) configure<TaggerExtension> {
+if (taggerEnabled) configure<TaggerExtension> {
     releaseBranch = "master"
     githubReleaseEnabled.set(true)
     githubReleaseDraft.set(true)
@@ -142,23 +145,20 @@ if (providers.gradleProperty("fingerprintReleaseDecision").orNull == "true") {
     }
 }
 
-if (requestedTasks.any { it == "determineReleaseVersion" || it == "preparePublicationBaseline" }) {
-    require(providers.gradleProperty("fingerprintReleaseDecision").orNull == "true") { "Supply -PfingerprintReleaseDecision=true" }
-    require(version.toString().matches(Regex("""\d+\.\d+\.\d+"""))) { "Supply the previous release as -Pversion" }
-}
-
 val preparePublicationBaseline = tasks.register("preparePublicationBaseline") {
     group = "publishing"
     dependsOn("calculateVersion")
+    val decision = providers.gradleProperty("fingerprintReleaseDecision")
     val previous = project.version.toString()
     val baseline = publicationBaseline
-    val env = providers.environmentVariable("GITHUB_ENV")
     val exec = operations
-    onlyIf("Tagger selected a stable version") {
-        val candidate = File(env.get()).readLines().single { it.startsWith("TAGGER_VERSION=") }.substringAfter('=')
-        "SNAPSHOT" !in candidate
+    inputs.property("previous", previous)
+    outputs.dir(baseline)
+    outputs.upToDateWhen { false }
+    doLast {
+        require(decision.orNull == "true") { "Supply -PfingerprintReleaseDecision=true" }
+        exec.prepareBaseline(baseline, previous)
     }
-    doLast { exec.prepareBaseline(baseline, previous) }
 }
 
 tasks.register("determineReleaseVersion") {
@@ -172,25 +172,20 @@ fingerprintConfig {
     includedBuilds = mavenBuilds
 }
 
-if ("stageSelectivePublication" in requestedTasks) {
-    require(requestedTasks.size == 1) { "Stage the plan in a separate Gradle request" }
-    require(gradle.startParameter.projectProperties["selectiveKeyring"]?.let { File(it).isAbsolute } == true) {
-        "Supply -PselectiveKeyring=/absolute/path/to/trusted-public-keys.gpg"
-    }
-}
 require(!providers.gradleProperty("stageBeforeTag").isPresent && !providers.gradleProperty("selectiveDelivery").isPresent) {
     "Use the approved publication archive for stable delivery"
 }
 
-val previousTag = providers.gradleProperty("publicationPreviousTag")
-if (previousTag.isPresent) {
+val comparison = providers.fileContents(layout.projectDirectory.file(publicationBaseline.resolve("comparison").absolutePath)).asText.map { it.lines() }
+val previousTag = comparison.map { it[0] }
+if (stable && publicationBuild) {
     selectivePublication(
         producers = mavenBuilds.toSet(),
         github = providers.provider {
             GitHubComparison(
                 providers.environmentVariable("GITHUB_REPOSITORY").get(),
                 previousTag.get(),
-                providers.gradleProperty("publicationPreviousCommit").get(),
+                comparison.get()[1],
                 publicationBaseline,
             )
         },
@@ -203,34 +198,16 @@ if (previousTag.isPresent) {
     )
 }
 
-// Fingerprint 6.2 reads the plan while configuring staging. Both requests must run alone.
-tasks.register("planPublication") {
+tasks.register<PlanPublication>("planPublication") {
     group = "publishing"
     description = "Plan Maven versions, then stage and verify the signed archive."
-    val comparison = providers.environmentVariable("COMPARISON_VERSION")
-    val candidate = providers.environmentVariable("TAGGER_VERSION")
-    val baseline = publicationBaseline
-    val keyring = baseline.resolve("release.gpg")
-    val previous = previousTag
-    val commit = providers.gradleProperty("publicationPreviousCommit")
-    val exec = operations
-    val offline = gradle.startParameter.isOffline
-    doLast {
-        val stableVersion = Regex("""\d+\.\d+\.\d+""")
-        require(candidate.get().matches(stableVersion) && comparison.get().matches(stableVersion))
-        fun runFingerprint(task: String, option: String) {
-            exec.exec {
-                commandLine(
-                    "./gradlew", "--no-configuration-cache", "-Pversion=${comparison.get()}",
-                    "-PpublicationBaseline=$baseline", "-PpublicationPreviousTag=${previous.get()}",
-                    "-PpublicationPreviousCommit=${commit.get()}", task, option,
-                )
-                if (offline) args("--offline")
-            }
-        }
-        runFingerprint(":planSelectivePublication", "--candidate=${candidate.get()}")
-        runFingerprint(":stageSelectivePublication", "-PselectiveKeyring=$keyring")
-    }
+    candidate.set(providers.gradleProperty("version"))
+    baseline.set(publicationBaseline)
+    offline.set(gradle.startParameter.isOffline)
+    archive.set(approvedArchive)
+    receipt.set(stagedReceipt)
+    val proof = checked
+    doFirst { Files.deleteIfExists(proof.get().asFile.toPath()) }
 }
 
 // Only Maven producers participate in the deployment plan.
@@ -249,8 +226,10 @@ fun inventoryTask(name: String, action: PublicationInventory.() -> Unit) = tasks
 inventoryTask("fetchPublicationBaseline") { fetch() }
 inventoryTask("verifyPublicationBaseline") { verify() }
 
-if (!gradle.startParameter.isDryRun && requestedTasks.any { it in listOf("stageSelectivePublication", "planSelectivePublication") }) {
-    Files.deleteIfExists(selectiveDirectory.get().file("staged.sha256").asFile.toPath())
+tasks.named("planSelectivePublication") {
+    val directory = selectiveDirectory
+    doFirst { Files.deleteIfExists(directory.get().file("staged.sha256").asFile.toPath()) }
+    doLast { logger.lifecycle(directory.get().file("plan.tsv").asFile.readText()) }
 }
 tasks.named("stageSelectivePublication") {
     val exec = operations
@@ -262,24 +241,7 @@ tasks.named("stageSelectivePublication") {
     }
     // The included builds have staged their files when the root task begins.
     // Verify before Fingerprint seals the ZIP and records approval.
-    if (previousTag.isPresent) {
-        doFirst(verifySignatures)
-        val environment = providers.environmentVariable("GITHUB_ENV")
-        val archive = approvedArchive
-        doLast {
-            val digest = MessageDigest.getInstance("SHA-256").digest(archive.get().asFile.readBytes()).toHexString()
-            environment.orNull?.let { File(it).appendText("PUBLICATION_APPROVAL=$digest\n") }
-        }
-    } else doLast(verifySignatures)
-}
-
-// Recheck the Central quota pause when Gradle reuses the configuration cache.
-abstract class MavenReleasesPaused : ValueSource<Boolean, ValueSourceParameters.None> {
-    companion object {
-        val resumeOn: LocalDate = LocalDate.parse("2027-01-01")
-    }
-
-    override fun obtain() = LocalDate.now(ZoneOffset.UTC).isBefore(resumeOn)
+    if (publicationBuild) doFirst(verifySignatures) else doLast(verifySignatures)
 }
 
 tasks {
@@ -295,54 +257,65 @@ tasks {
     val pluginsTestBuild = gradle.includedBuild("plugins-test")
     val catalogOwnerBuilds = publishableBuilds + gradle.includedBuild("convention-plugins")
     val includedBuilds = catalogOwnerBuilds + pluginsTestBuild
-    val mavenReleasesPaused = providers.of(MavenReleasesPaused::class) {}
-
     val candidate = project.version.toString()
-    val fresh = !recovery && stable && "release" in requestedTasks
+    val fresh = !recovery && stable
     val action = if (recovery) providers.environmentVariable("RELEASE_ACTION").getOrElse("") else "release"
-    if (fresh || recovery && "release" in requestedTasks) {
-        require(requestedTasks.size == 1 && gradle.startParameter.excludedTaskNames.isEmpty()) {
-            "Request the complete release graph alone"
-        }
-        if (recovery) {
-            require(action in setOf("npm", "verify", "deliver", "staging-clear", "cleared", "accepted"))
-        }
-        if (!System.getenv("NPM_RETRY_TARGET").isNullOrBlank()) {
-            require(action == "npm" && System.getenv("GITHUB_RUN_ATTEMPT") == "1") {
-                "Authorize an outstanding npm retry in a new npm recovery dispatch"
+    val release = if (taggerEnabled) named("release") else register("release")
+    release.configure { group = "publishing" }
+    // Fingerprint only installs its strict producer checks for an explicit release request.
+    val releaseRequested = gradle.startParameter.taskNames.singleOrNull()?.removePrefix(":") == "release"
+    if (releaseRequested) {
+        require(gradle.startParameter.excludedTaskNames.isEmpty()) { "Request the complete release graph" }
+        if (recovery || stable) {
+            require(candidate.matches(Regex("""\d+\.\d+\.\d+""")) && System.getenv("GITHUB_REF") == "refs/heads/master") {
+                "Stable releases and recovery require master and a stable version"
             }
-        }
-        require(candidate.matches(Regex("""\d+\.\d+\.\d+"""))) { "Expected a stable release version" }
-        require(System.getenv("GITHUB_REF") == "refs/heads/master") { "Stable releases require master" }
-    }
-    if ("planSelectivePublication" in requestedTasks && previousTag.isPresent) {
-        named("planSelectivePublication") {
-            val plan = selectiveDirectory.get().file("plan.tsv").asFile
-            doLast { logger.lifecycle(plan.readText()) }
+            if (recovery) require(action in setOf("npm", "verify", "deliver", "staging-clear", "cleared", "accepted"))
+            if (!System.getenv("NPM_RETRY_TARGET").isNullOrBlank()) {
+                require(action == "npm" && System.getenv("GITHUB_RUN_ATTEMPT") == "1")
+            }
         }
     }
     val npmSucceeded = objects.property(Boolean::class.java).convention(false)
+    if (!stable && publicationBuild) {
+        val rehearsal = register("verifyRehearsal") {
+            val archive = approvedArchive
+            val proof = checked
+            inputs.files(archive, proof)
+            inputs.property("candidate", candidate)
+            doLast { verifiedDigest(archive.get().asFile, proof.get().asFile, candidate) }
+        }
+        releaseEvidence(checked, rehearsal)
+    }
     val publish = register("publish") {
         group = "publishing"
         description = "Publishes snapshots or promotes npm after the approved stable release."
         if (stable) {
             dependsOn(javascriptBuild.task(":distributeReleaseNpm"))
             doLast { npmSucceeded.set(true) }
-        }
-        mustRunAfter(check)
-        if (stable && mavenReleasesPaused.get()) {
-            logger.lifecycle("Central quota reached. Stable Maven and Gradle plugin publishing paused until ${MavenReleasesPaused.resumeOn} UTC.")
-        } else if (!stable) {
-            dependsOn(provider { publishableBuilds.map { it.task(":publish") } })
+        } else {
+            dependsOn(provider {
+                require(publicationBuild) { "Check the rehearsal before publishing snapshots" }
+                publishableBuilds.map { it.task(":publish") }
+            })
         }
     }
     if (fresh) {
         val preflight = register("verifyReleaseHead") {
             val exec = operations
             val previous = previousTag
-            doLast { exec.verifyReleaseHead(previous.get()) }
+            inputs.file(approvedArchive)
+            inputs.file(checked)
+            inputs.property("previousTag", previous)
+            val archive = approvedArchive
+            val proof = checked
+            doLast {
+                require(releaseRequested && publicationBuild && System.getenv("GITHUB_REF") == "refs/heads/master")
+                verifiedDigest(archive.get().asFile, proof.get().asFile, candidate)
+                exec.verifyReleaseHead(previous.get())
+            }
         }
-        named("tag") { dependsOn(preflight) }
+        named("tag") { dependsOn(preflight, assemble, "validateGithubReleaseAssets") }
     }
     val npmRecovery = register("recoverNpm") {
         dependsOn(javascriptBuild.task(":distributeNpm"))
@@ -353,11 +326,12 @@ tasks {
         val state = javascriptBuild.projectDir.resolve("build/npm/recovery")
         val success = npmSucceeded
         if (recovery) {
+            inputs.files(files(state).builtBy(javascriptBuild.task(":prepareNpmRecovery")))
             mustRunAfter(npmRecovery)
             onlyIf { state.resolve("completed").takeIf { it.exists() }?.readText() == "false" }
         }
         doLast {
-            require(fresh || recovery && action == "npm") { "Request release or npm recovery" }
+            require(releaseRequested && (fresh || recovery && action == "npm")) { "Request release or npm recovery" }
             val commit = if (recovery) state.resolve("commit").readText() else System.getenv("GITHUB_SHA")
             exec.recordNpmDelivery(candidate, commit, success.get())
         }
@@ -365,18 +339,29 @@ tasks {
     val mavenDelivery = register("distributeMaven") {
         group = "publishing"
         val exec = operations
-        val expected = approval
-        val paused = mavenReleasesPaused
+        val archive = approvedArchive
+        val proof = checked
         val plugin = providers.environmentVariable("PLUGIN_ID").orElse("")
+        inputs.property("version", candidate)
+        inputs.property("action", action)
+        inputs.property("plugin", plugin)
         doLast {
-            require(fresh || recovery && "release" in requestedTasks) { "Request release" }
-            exec.distributeMaven(candidate, action, plugin.get(), paused.get(), expected.orNull)
+            require(releaseRequested && (fresh || recovery && action != "npm")) { "Expected a Maven release or recovery" }
+            val digest = if (fresh) verifiedDigest(archive.get().asFile, proof.get().asFile, candidate) else null
+            exec.distributeMaven(candidate, action, plugin.get(), digest)
         }
     }
-    if (fresh) distributeAfterPublication()
-    if (recovery) register("release") {
-        group = "publishing"
-        if (action == "npm") dependsOn(npmRecovery, recordNpm) else dependsOn(mavenDelivery)
+    release.configure {
+        when {
+            recovery && action == "npm" -> dependsOn(npmRecovery, recordNpm)
+            recovery -> dependsOn(mavenDelivery)
+            fresh -> finalizedBy(currentContributionData)
+            else -> dependsOn(publish, currentContributionData)
+        }
+    }
+    if (fresh) {
+        distributeAfterPublication()
+        currentContributionData { mustRunAfter("tag") }
     }
     register<Exec>("updateDependencies") {
         group = "build setup"
@@ -418,7 +403,20 @@ tasks {
     }
     check {
         dependsOn(assemble)
-        if (stable && providers.gradleProperty("version").isPresent) dependsOn(javascriptBuild.task(":verifyRelease"))
+        if (providers.gradleProperty("version").isPresent && (stable || publicationBuild)) dependsOn(javascriptBuild.task(":verifyRelease"))
+        if (publicationBuild) {
+            val archive = approvedArchive
+            val staged = stagedReceipt
+            val proof = checked
+            inputs.files(archive, staged)
+            inputs.property("candidate", candidate)
+            outputs.file(proof)
+            outputs.upToDateWhen { false }
+            doLast {
+                verifiedDigest(archive.get().asFile, staged.get().asFile, candidate)
+                staged.get().asFile.copyTo(proof.get().asFile, overwrite = true)
+            }
+        }
         dependsOn(javascriptBuild.task(":check"))
         dependsOn(provider { (getTasksByName("check", true) - this).toList() })
         dependsOn(provider { includedBuilds.map { it.task(":check") } })
@@ -427,34 +425,6 @@ tasks {
     clean {
         dependsOn(javascriptBuild.task(":clean"))
         dependsOn(provider { includedBuilds.map { it.task(":clean") } })
-    }
-    if (!recovery && stable) {
-        named("tag") {
-            dependsOn(assemble, "validateGithubReleaseAssets")
-            val coordinated = previousTag.isPresent
-            val ref = providers.environmentVariable("GITHUB_REF")
-            val archive = approvedArchive
-            val expected = approval
-            val requested = gradle.startParameter.taskNames.map { it.removePrefix(":") }
-            doFirst {
-                require(coordinated) { "Prepare a coordinated publication before creating a stable tag" }
-                require(expected.isPresent && MessageDigest.getInstance("SHA-256")
-                    .digest(archive.get().asFile.readBytes()).toHexString() == expected.get()) {
-                    "Stable releases require the reviewed publications.zip"
-                }
-                require("release" in requested || "tag" in requested) {
-                    "Run release explicitly to create a stable tag, or :javascript:distributeNpm for npm recovery"
-                }
-                require(!ref.isPresent || ref.get() == "refs/heads/master") { "Stable releases require master" }
-            }
-        }
-    }
-    if (!recovery) named("release") {
-        mustRunAfter(check, assemble)
-        finalizedBy(publish, currentContributionData)
-    }
-    if (!recovery) currentContributionData {
-        mustRunAfter("tag")
     }
 }
 

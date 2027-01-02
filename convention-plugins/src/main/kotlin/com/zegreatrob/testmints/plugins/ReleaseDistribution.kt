@@ -1,6 +1,7 @@
 package com.zegreatrob.testmints.plugins
 
 import org.gradle.api.Project
+import org.gradle.api.Task
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.attributes.Category
 import org.gradle.api.attributes.VerificationType
@@ -10,16 +11,20 @@ import org.gradle.kotlin.dsl.named
 
 private fun Project.releaseAttributes(configuration: Configuration) {
     configuration.attributes.attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.VERIFICATION))
-    configuration.attributes.attribute(VerificationType.VERIFICATION_TYPE_ATTRIBUTE, objects.named("published-npm-candidate"))
+    configuration.attributes.attribute(VerificationType.VERIFICATION_TYPE_ATTRIBUTE, objects.named("release-evidence"))
 }
 
 fun Project.publishReleaseCandidate(candidate: Provider<RegularFile>) {
     val release = tasks.named("release")
     // Tagger finalizes release with GitHub publication, even when release fails.
     tasks.named("githubRelease").configure { dependsOn(release) }
+    releaseEvidence(candidate, tasks.named("githubReleasePublish"))
+}
+
+fun Project.releaseEvidence(file: Provider<RegularFile>, producer: Provider<out Task>) {
     configurations.consumable("publishedReleaseElements") {
         releaseAttributes(this)
-        outgoing.artifact(candidate) { builtBy(tasks.named("githubReleasePublish")) }
+        outgoing.artifact(file) { builtBy(producer) }
     }
 }
 

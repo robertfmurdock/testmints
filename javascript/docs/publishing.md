@@ -3,7 +3,8 @@
 [Build](../../.github/workflows/main.yml) calls the root Gradle `release` task on master.
 Tagger selects a shared release version. For example,
 a Kotlin change can release 12.8.5 while npm stays on 0.0.20. A changed package at 12.8.6 goes straight to 12.8.6.
-Branches and snapshots never publish npm packages.
+Branches and snapshots never publish npm packages. Snapshot checks strip
+`-SNAPSHOT` from the local tarball version and run the same consumers.
 
 Run this command at the repository root to rehearse without publishing.
 
@@ -25,8 +26,8 @@ Gradle runs the applicable registry publishers. npm delivery checks that the
 remote tag identifies the tested master commit and the tarball matches
 the GitHub asset's SHA-256 digest.
 
-Use the full `release` task name. Stable tagging requires an explicit
-`release` or `tag` request. Running `publish` alone cannot create a tag.
+Use the full `release` task name. Stable tagging requires the explicit
+`release` request and the checked archive. Running `publish` alone cannot create a tag.
 Gradle wires `:javascript:distributeReleaseNpm` to the tarball produced by
 the GitHub publication step. For a retry, use [npm recovery](#retry-npm-delivery).
 

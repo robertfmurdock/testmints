@@ -18,7 +18,7 @@ configurations.matching { it.name == "kotlinBouncyCastleConfiguration" }.configu
     }
 }
 
-val signingKey = providers.gradleProperty("signingKey").map {
+val signingKey = providers.gradleProperty("signingKey").filter { it.isNotBlank() }.map {
     Base64.getDecoder().decode(it).toString(Charsets.UTF_8)
 }
 

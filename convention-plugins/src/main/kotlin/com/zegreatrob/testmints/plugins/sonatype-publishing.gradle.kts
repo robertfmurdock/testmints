@@ -16,6 +16,6 @@ nexusPublishing {
     }
 }
 
-if (!version.toString().contains("SNAPSHOT")) {
+if (!version.toString().contains("SNAPSHOT") || providers.gradleProperty("publicationBuild").isPresent) {
     pluginManager.apply("com.zegreatrob.testmints.plugins.release-consumer")
 }

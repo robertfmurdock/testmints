@@ -64,10 +64,7 @@ fun ExecOperations.prepareBaseline(directory: File, previous: String) {
     val record = directory.resolve("release.record")
     val comparison = record.selectiveComparisonVersion("libraries")
     require(comparison.matches(stableVersion) && record.selectiveComparisonVersion("plugins") == comparison)
-    File(System.getenv("GITHUB_ENV")).appendText(
-        "\nCOMPARISON_VERSION=$comparison\nORG_GRADLE_PROJECT_publicationPreviousTag=$previous\n" +
-            "ORG_GRADLE_PROJECT_publicationPreviousCommit=$commit\n",
-    )
+    directory.resolve("comparison").writeText("$previous\n$commit\n$comparison\n")
 }
 
 fun ExecOperations.prepareNpmRecovery(version: String, retry: Boolean, directory: File) {

@@ -46,7 +46,6 @@ internal class ApprovedRelease(
         clear: String? = null,
         accepted: String? = null,
         fresh: Boolean = false,
-        paused: Boolean = false,
     ) {
         val current = modules.filter { it.origin == version }
         val central = history["Central"]
@@ -59,12 +58,10 @@ internal class ApprovedRelease(
         val missing = plugins - states.keys
         if (fresh) {
             missing.forEach { record(it, DeliveryState.DEFERRED) }
-            if (paused && current.isNotEmpty() && central == null) persist("Central", DeliveryState.DEFERRED)
-        } else if (!paused && stagingClear && central == null && states.values.all { it == DeliveryState.DEFERRED }) {
+        } else if (stagingClear && central == null && states.values.all { it == DeliveryState.DEFERRED }) {
             missing.forEach { registries.verifyPortal(it, present = false) }
             missing.forEach { record(it, DeliveryState.DEFERRED) }
         }
-        if (paused) return
         require(clear == null || accepted == null)
         (clear ?: accepted)?.let { id ->
             require(id in plugins && states[id] == DeliveryState.PENDING) { "Expected a pending plugin: $id" }
@@ -195,7 +192,7 @@ internal fun recoverApprovedRelease(archive: File, version: String, approval: St
     return ApprovedRelease(verified.requiredPublications(destination.resolve("repository")), version)
 }
 
-fun ExecOperations.distributeMaven(version: String, action: String, plugin: String, paused: Boolean, expected: String?) {
+fun ExecOperations.distributeMaven(version: String, action: String, plugin: String, expected: String?) {
     val directory = Files.createTempDirectory("distribution").toFile()
     try {
         val approval = downloadArchive(directory, version)
@@ -212,7 +209,6 @@ fun ExecOperations.distributeMaven(version: String, action: String, plugin: Stri
             clear = plugin.takeIf { action == "cleared" },
             accepted = plugin.takeIf { action == "accepted" },
             fresh = action == "release",
-            paused = paused,
         )
     } finally {
         directory.deleteRecursively()

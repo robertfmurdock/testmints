@@ -37,10 +37,6 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
-      ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
-      SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
-      SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -89,11 +85,14 @@ jobs:
           GITHUB_OUTPUT=$(mktemp) ./gradlew determineReleaseVersion --no-configuration-cache \
             -Pversion="$(./gradlew previousVersion -q)" -PfingerprintReleaseDecision=true --scan
       - name: Plan publication
-        if: github.event_name == 'push' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')
-        run: ./gradlew planPublication --no-configuration-cache
+        if: github.event_name == 'push'
+        env:
+          ORG_GRADLE_PROJECT_signingKey: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.SIGNING_KEY || '' }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ !contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.SIGNING_PASSWORD || '' }}
+        run: ./gradlew planPublication -Pversion="$TAGGER_VERSION" --no-configuration-cache
       - name: Build 🔨
         if: github.event_name == 'push'
-        run: ./gradlew check --max-workers=1 --no-configuration-cache -Pversion="$TAGGER_VERSION" --scan
+        run: ./gradlew check -PpublicationBuild --max-workers=1 --no-configuration-cache -Pversion="$TAGGER_VERSION" --scan
       - uses: actions/upload-artifact@v7
         if: always() && github.event_name == 'push'
         with:
@@ -101,13 +100,17 @@ jobs:
           path: build/dashboard/test-summary.json
       - name: Release and distribute
         env:
-          RELEASE_VERSION: ${{ inputs.version || env.TAGGER_VERSION }}
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+          RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_ACTION: ${{ inputs.recovery || 'release' }}
           PLUGIN_ID: ${{ inputs.plugin }}
           NPM_RETRY_TARGET: ${{ inputs.npm-retry-target }}
           GRADLE_PUBLISH_KEY: ${{ github.ref == 'refs/heads/master' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ github.ref == 'refs/heads/master' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.GRADLE_PUBLISH_SECRET }}
-        run: ./gradlew release -Pversion="$RELEASE_VERSION" --no-configuration-cache --no-daemon --continue
+        run: ./gradlew release -PpublicationBuild -Pversion="${RELEASE_VERSION:-$TAGGER_VERSION}" --no-configuration-cache --no-daemon --continue
       - name: Update Contributions
         if: github.event_name == 'push'
         uses: robertfmurdock/coupling-contribution-action@v3
