@@ -53,6 +53,52 @@ the approved tarball from GitHub without rebuilding it.
   shipped in 6.2.0. Tools exercised its batch API. TestMints delivers one
   package and already has an isolated consumer check to keep.
 
+- Downloaded and authenticated the 12.9.4 GitHub tarball and the exact
+  npm 12.9.1 tarball by the approved SHA-256 and npm SHA-512 integrity,
+  respectively. Compared the same two tarballs with the existing
+  `packageContents` comparison and Tools 6.2.0 `CompareNpmPackages`,
+  ignoring the version and top-level `devDependencies`. Both reported an
+  empty change list. Edited copies of the 12.9.4 archive confirmed that
+  Tools ignored version and development dependency edits, and detected
+  a new export and an altered runtime file. The Tools manifest uses an
+  executable Boolean and a different JSON shape from the current manifest. Replacing the manifest
+  source would change the aggregate input even on the same package.
+- Found a release parity gap. Using the pinned npm 11.21.3, packed a
+  runtime file in modes `0644`, `0744`, `0755`, `0654` and `0645`.
+  The archive preserved these modes. npm normalized a separately
+  declared CLI entry to `0755`. The current TestMints manifest preserves
+  all three execute bits. Tools 6.2.0 collapses them to a Boolean.
+  The published Tools JAR flagged `0755 → 0644` but reported no
+  change for `0755 → 0744`. The latter would skip a release under
+  `CHANGES` even though the executable permissions shipped to consumers
+  changed. Request a Tools comparison policy that preserves the entire
+  executable mask, or record maintainer approval for Boolean semantics.
+- Exercised the published Tools JAR against a loopback registry fixture
+  with the approved 12.9.4 tarball. A local writer accepted the bytes
+  and threw before acknowledging. Recovery checked the exact 12.9.4
+  even with latest at 12.9.5, reported acceptance and left the
+  submission count at one. Conflicting integrity and a missing release
+  with no clearance both stopped before writing. No public upload or
+  registry mutation was performed. Tools confirms exact integrity
+  after submission with one read. An unconfirmed read requires
+  recovery after propagation.
+- Prototyped fresh delivery via Tools `CHANGES` and recovery via
+  `recoverApprovedNpmPackages`. The recovery API supports a set of exact
+  cleared targets, while the single-package Gradle task exposes only
+  `VERIFY`, `CHANGES` and `FIRST`. The prototype keeps the immutable
+  GitHub release, tag ancestry, tested checkout and asset approval
+  checks in TestMints. Removing the superseded `release:publish`
+  package script changes packed `package.json` and would count as a
+  content change on rollout, even with the aggregate manifest format
+  preserved.
+- The prototype configured and compiled. Versioned `:javascript:verifyRelease`
+  at 12.9.4 passed for core, Vitest and Playwright. The parallel Gradle
+  `:javascript:check` reached Playwright installation and was cancelled
+  to free the shared checkout. A standalone `npm run check` raced an
+  npm install and saw missing Playwright CLI files, so it does not
+  provide a suite result. Parked the prototype pending the executable
+  mode decision and restored the current release behavior.
+
 ## Outcome
 
-Pending.
+Blocked on [Tools #440](https://github.com/robertfmurdock/ze-great-tools/issues/440). The current npm delivery path remains in use.
