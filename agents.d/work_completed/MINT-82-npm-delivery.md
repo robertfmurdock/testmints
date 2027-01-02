@@ -99,6 +99,65 @@ the approved tarball from GitHub without rebuilding it.
   provide a suite result. Parked the prototype pending the executable
   mode decision and restored the current release behavior.
 
+- Resumed with the published [Tools 6.2.1](https://github.com/robertfmurdock/ze-great-tools/releases/tag/6.2.1)
+  fix for [#440](https://github.com/robertfmurdock/ze-great-tools/issues/440).
+  Compared npm-packed archives with the Maven Central JAR. Changing a
+  runtime file from 0755 to 0744, 0644, 0645 or 0654 changed the manifest.
+  The published 12.9.4 tarball matched npm 12.9.1. Version and dev dependency
+  edits still matched, and export and runtime edits differed.
+- Exercised the single-package delivery operations against a loopback
+  registry. CHANGES returned retained 12.9.1 for the real 12.9.4 candidate.
+  For an edited runtime, the writer accepted the candidate then threw.
+  VERIFY and a cleared CHANGES retry both recognized exact 12.9.4 after
+  latest moved to 12.9.5. Conflicting integrity and missing evidence in
+  VERIFY stopped delivery. The writer saw one submission across the run.
+
+- Replaced the JavaScript tar reader, registry client and publisher with
+  Tools 6.2.1. Kept the GitHub trust check and isolated consumers here.
+  A separate local Tools comparison feeds Fingerprint without requiring
+  GitHub or npm. Comparing this checkout at 12.9.4 with the saved npm
+  baseline showed only package.json changed because we removed obsolete
+  release commands. Expect a new aggregate fingerprint and a changed npm
+  package on rollout.
+- Tested Gradle recovery with saved GitHub assets, stubbed Git and GitHub
+  commands and read-only public npm. It verified 12.9.1 and stopped at
+  absent 12.9.4 without rebuilding. Checked five status scenarios and six
+  workflow routes locally with stand-ins for external writes. Handoff
+  review removed the npm install from verification-only recovery and
+  clarified clearance after an interruption before submission.
+- Two independent reviews scored readability 9 and teaching 8. The
+  contributor separated draft and immutable inputs, checked ancestry,
+  prereleases and stale local bytes, and cleared previous receipts before
+  verification. A 9/9 reader found gaps around binary input and stale
+  FETCH_HEAD. The contributor made the fixture depend on fetching the
+  tag and used non-UTF-8 bytes. Removing the fetch or decoding as text
+  failed the positive example. Final independent review scored 9/9.
+  The weakest example was fresh approval with recovery inputs present.
+  Separately ran fresh approval without RELEASE_SHA on the five-asset
+  12.9.1 metadata and checked the approved tarball byte for byte.
+- Pinned npm run check and JDK 21 :javascript:check each passed 203
+  tests. :javascript:verifyRelease at 12.9.4 installed and exercised the
+  local candidate with core, Vitest and Playwright. Repeated
+  :javascript:generateFingerprint and :javascript:compareLocalNpmPackages
+  without build cache against the saved 12.9.1 baseline. Only package.json
+  differed. Checked the fresh release task graph without executing it.
+
+- The first isolated root check failed when the nested plugin fixture
+  could not write the Kotlin/Native lock. Staged it with a writable
+  KONAN_DATA_DIR, then ran JDK 21 check --no-daemon --no-build-cache
+  --max-workers=4 with the normal environment and local Playwright
+  browsers. It passed with 256 tasks executed and 1209 up to date,
+  including fresh JavaScript tests, plugin metadata, selection and
+  consumer checks. No incoming card links needed updating.
+
 ## Outcome
 
-Blocked on [Tools #440](https://github.com/robertfmurdock/ze-great-tools/issues/440). The current npm delivery path remains in use.
+Tools 6.2.1 handles packed-file comparison, selective delivery and exact
+target verification. The executable-bit blocker is resolved. Recovery
+uses the published tarball and defaults to verification. Only a new
+dispatch with the exact cleared target can retry an uncertain submission
+after investigation. See the [recovery guide](../../javascript/docs/publishing.md#retry-npm-delivery).
+
+The next authorized changed-package release must confirm GitHub Actions
+trusted publishing, public access and provenance on npm. No release or
+registry write was performed here.

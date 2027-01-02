@@ -20,8 +20,8 @@ install just their own runner. Check the consumer's dependency tree first
 if verification reports an unexpected runner. Installing every runner together
 would hide a required peer that npm added automatically.
 
-For a stable version, `./gradlew release -Pversion="$TAGGER_VERSION"`
-attaches the verified tarball to the GitHub release. Once GitHub publication succeeds,
+For a stable version, the release workflow invokes Gradle with the npm delivery
+mode and attaches the verified tarball to the GitHub release. Once GitHub publication succeeds,
 Gradle runs the applicable registry publishers. npm delivery checks that the
 remote tag identifies the tested master commit and the tarball matches
 the GitHub asset's SHA-256 digest.
@@ -31,18 +31,29 @@ Use the full `release` task name. Stable tagging requires an explicit
 Gradle wires `:javascript:distributeReleaseNpm` to the tarball produced by
 the GitHub publication step. For a retry, use [npm recovery](#retry-npm-delivery).
 
-The [publish script](../scripts/publish.mjs) uploads changed packages with
-provenance. It allows up to 15 minutes for npm's `latest` metadata to report
-the expected version and checks its SHA-512 integrity against the tarball.
-Only [registry reads](../scripts/npm-registry.mjs) are retried. The wait grows
-from 5 to 10 to 15 seconds and returns to 5 seconds near the deadline.
-A timeout means the build could not confirm publication. Check npm before
-retrying, since the upload may already have succeeded.
+The Tools npm plugin checks the exact target, compares against the exact npm
+version behind `latest` and publishes changed packages with provenance.
+The Gradle delivery log reports the actual retained or delivered version.
+Tools checks the target's SHA-512 integrity after submission. A failed
+upload or an unconfirmed read ends delivery. Use the recovery workflow
+to check for acceptance once npm's metadata is available.
 
-The aggregate fingerprint includes a sorted list of packed paths, executable bits
-and SHA-256 digests. The final comparison reads npm latest once and downloads that
-exact version. Both comparisons ignore the generated version and devDependencies
-in package.json.
+Tools generates the aggregate npm fingerprint locally from the packed paths,
+executable masks and SHA-256 digests. Both comparison paths ignore the generated
+version and top-level `devDependencies` in `package.json`. The first comparison
+after migration sees the new manifest serialization. Removing the obsolete
+`release:publish` and `release:manifest` commands also changes the packed
+`package.json`, which counts as a content change on rollout.
+
+To inspect the Tools comparison with a saved baseline tarball, run:
+
+```sh
+./gradlew :javascript:compareLocalNpmPackages \
+  -PnpmBaselineTarball=/absolute/path/to/previous.tgz
+```
+
+Read `javascript/build/npm/local-changes.json`. This comparison needs no
+published release or npm registry metadata.
 
 ## Trusted publishing
 
@@ -54,11 +65,23 @@ repository or workflow is renamed.
 ## Retry npm delivery
 
 Dispatch Build on master with the published release version, for example
-`12.8.9`. This runs `./gradlew :javascript:distributeNpm -Pversion=12.8.9`
-using the tarball from that GitHub release. It does not rebuild, tag or
-publish Maven artifacts. A matching version at npm latest skips the upload.
+`12.8.9`. Choose `npm` recovery to run Gradle with the verified tarball from
+the immutable GitHub release. The default
+recovery verifies the exact release version, even if npm's `latest` moved.
+If the exact target is missing, review the original delivery log and the
+registry. An intentional skip is recorded in the original delivery log.
+Rule out an intentional skip before authorizing a retry. Confirm that the
+original run stopped before submitting, or that npm definitively neither
+accepted the submission nor has one pending. Provide the exact target in
+the workflow input, for
+example `@continuous-excellence/testmints-js@12.8.9`. A cleared run compares
+again before submitting any changed package. It reports the retained version
+if the candidate matches npm latest. A release with recorded npm success
+cannot be cleared again. A clearance is only valid for its original dispatch.
+Re-running that workflow cannot reuse the clearance.
+If the result is still uncertain, wait or investigate before authorizing
+another submission. Conflicting bytes stop recovery.
 
-Recovery requires a published GitHub release with a verified tarball.
+Recovery requires an immutable GitHub release with a verified tarball.
 Older releases that stored candidates only as Actions artifacts cannot use
 this path. If the release is still a draft, finish GitHub publication first.
-Reconcile conflicting tags or package contents before retrying.

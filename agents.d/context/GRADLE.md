@@ -237,7 +237,7 @@ before retrying.
 
 | Recovery | When to use it |
 | --- | --- |
-| `npm` | Retry only npm from the published tarball. |
+| `npm` | Verify the exact npm target from the published tarball. For a confirmed missing upload, follow the [npm retry instructions](../../javascript/docs/publishing.md#retry-npm-delivery). |
 | `verify` | After propagation, read back Central and Portal, verify signatures and compare generated markers. Writes no delivery state. |
 | `deliver` | Continue unattempted or deferred work after a pause or npm failure. Pending responses block replay. |
 | `staging-clear` | Confirm no Central upload, publication, propagation or competing writer is pending. Check for interrupted setup below. The runner compares public files and submits only entirely absent modules. Partial files and conflicts stop recovery. |

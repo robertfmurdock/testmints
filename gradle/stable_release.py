@@ -60,9 +60,10 @@ def publish(version):
         require(latest() == previous, "Release baseline changed during staging")
         require(output("git", "ls-remote", "origin", "refs/heads/master").split()[0] == output("git", "rev-parse", "HEAD"),
                 "Master advanced during staging")
-        result = subprocess.run(["./gradlew", "release", f"-Pversion={version}", "--no-configuration-cache",
+        # Tools launches npm by name. Start Gradle with the workflow's pinned npm on PATH.
+        result = subprocess.run(["./gradlew", "release", f"-Pversion={version}", "--no-configuration-cache", "--no-daemon",
                                  f"-PpublicationBaseline={baseline}", *comparison_args],
-                                env={**os.environ, "PUBLICATION_APPROVAL": approval})
+                                env={**os.environ, "PUBLICATION_APPROVAL": approval, "TESTMINTS_NPM_DELIVERY": "fresh"})
     return approval, result
 
 
@@ -70,8 +71,14 @@ def stable(directory, version, action):
     require(re.fullmatch(r"\d+\.\d+\.\d+", version), version)
     if action == "npm":
         sha = release_sha(version)
-        result = subprocess.run(["./gradlew", ":javascript:distributeNpm", f"-Pversion={version}", "--no-configuration-cache"])
-        record(version, sha, "npm", "SUCCESS" if result.returncode == 0 else "FAILURE")
+        completed = history(version, sha).get("npm") == "SUCCESS"
+        require(not (completed and os.environ.get("NPM_RETRY_TARGET")), "npm delivery already completed")
+        result = subprocess.run(["./gradlew", ":javascript:distributeNpm", f"-Pversion={version}",
+                                 "--no-configuration-cache", "--no-daemon"],
+                                env={**os.environ, "TESTMINTS_NPM_DELIVERY": "recover", "RELEASE_SHA": sha})
+        # An intentional skip has no exact npm version for a later verification to find.
+        if not completed:
+            record(version, sha, "npm", "SUCCESS" if result.returncode == 0 else "FAILURE")
         result.check_returncode()
         return
 

@@ -1,5 +1,10 @@
 import com.github.gradle.node.npm.task.NpmTask
+import com.github.gradle.node.task.NodeTask
 import com.zegreatrob.tools.fingerprint.FingerprintTask
+import com.zegreatrob.tools.npm.CompareNpmPackages
+import com.zegreatrob.tools.npm.ComparePublishedNpmPackage
+import com.zegreatrob.tools.npm.DeliverNpmPackage
+import com.zegreatrob.tools.npm.NpmOperation
 import groovy.json.JsonSlurper
 
 buildscript {
@@ -14,6 +19,7 @@ plugins {
     id("com.zegreatrob.testmints.plugins.release-consumer")
     alias(libs.plugins.com.github.node.gradle.node)
     alias(libs.plugins.com.zegreatrob.tools.fingerprint)
+    alias(libs.plugins.tools.npm)
 }
 
 node {
@@ -78,19 +84,34 @@ val npmCheck = tasks.register<NpmTask>("npmCheck") {
 fun NpmTask.configurePack() {
     cacheNpmOutputs()
     inputs.files(npmBuild).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.files("README.md", "LICENSE", "scripts/pack-release.mjs", "scripts/package-contents.mjs")
+    inputs.files("README.md", "LICENSE", "scripts/pack-release.mjs")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
-val packageManifest = tasks.register<NpmTask>("packageManifest") {
+val fingerprintPackage = layout.buildDirectory.dir("probe")
+val packFingerprintPackage = tasks.register<NpmTask>("packFingerprintPackage") {
     configurePack()
-    args.set(listOf("run", "release:manifest"))
-    outputs.file(layout.buildDirectory.file("contents.json"))
-    localState.register(layout.buildDirectory.dir("probe"))
+    args.set(listOf("run", "release:stage", "--", "--probe"))
+    outputs.dir(fingerprintPackage)
+}
+
+val npmBaseline = layout.file(providers.gradleProperty("npmBaselineTarball").map { file(it) })
+val ignoredNpmFields = setOf("devDependencies")
+
+// Keep aggregate fingerprinting independent of the approval and registry tasks.
+val compareLocalNpmPackages = tasks.register<CompareNpmPackages>("compareLocalNpmPackages") {
+    group = "verification"
+    description = "Records packed files and optionally compares them with a saved npm tarball."
+    dependsOn(packFingerprintPackage)
+    candidate.set(fingerprintPackage.map { it.file("continuous-excellence-testmints-js-0.0.0.tgz") })
+    baseline.set(npmBaseline)
+    excludedFields.set(ignoredNpmFields)
+    manifest.set(layout.buildDirectory.file("npm/local-manifest.json"))
+    changes.set(layout.buildDirectory.file("npm/local-changes.json"))
 }
 
 tasks.named<FingerprintTask>("generateFingerprint") {
-    sources.from(packageManifest)
+    sources.from(compareLocalNpmPackages.flatMap { it.manifest })
 }
 
 tasks.assemble { dependsOn(npmBuild) }
@@ -130,23 +151,76 @@ tasks.register<NpmTask>("verifyRelease") {
     args.set(releaseTarball.map { listOf("run", "release:verify", "--", it) })
 }
 
-fun NpmTask.configureDistribution() {
-    group = "publishing"
-    dependsOn(tasks.npmInstall)
-    environment.put("RELEASE_VERSION", releaseVersion)
+val npmPackage = "@continuous-excellence/testmints-js"
+val deliveryMode = providers.environmentVariable("TESTMINTS_NPM_DELIVERY").orNull
+require(deliveryMode in setOf(null, "fresh", "recover")) { "Invalid npm delivery mode" }
+val retryTarget = providers.environmentVariable("NPM_RETRY_TARGET").filter { it.isNotBlank() }.orNull
+require(retryTarget == null || deliveryMode == "recover" && retryTarget == "$npmPackage@${releaseVersion.orNull}") {
+    "Expected an exact npm recovery target for the release version"
 }
 
-tasks.register<NpmTask>("distributeNpm") {
-    description = "Retries delivery using the tarball from a published GitHub release."
-    configureDistribution()
-    args.set(listOf("run", "release:publish"))
-}
-
+val approval = layout.buildDirectory.dir("npm/approval")
 val published = configurations.named("publishedRelease")
-tasks.register<NpmTask>("distributeReleaseNpm") {
+val verifyNpmAsset = tasks.register<NodeTask>("verifyNpmAsset") {
+    group = "publishing"
+    script.set(file("scripts/verify-release-asset.mjs"))
+    environment.put("RELEASE_VERSION", releaseVersion)
+    outputs.dir(approval)
+    outputs.upToDateWhen { false }
+    if (deliveryMode == "fresh") {
+        inputs.files(published)
+        args.set(approval.zip(published.flatMap { it.elements }) { output, assets ->
+            listOf(output.asFile.absolutePath, assets.single().asFile.absolutePath)
+        })
+    } else {
+        args.set(approval.map { output -> listOf(output.asFile.absolutePath) })
+    }
+}
+
+tasks.compareNpmPackages {
+    if (deliveryMode == null) {
+        dependsOn(packRelease)
+        candidate.set(layout.projectDirectory.file(releaseTarball))
+    } else {
+        dependsOn(verifyNpmAsset)
+        candidate.set(approval.map { it.file("approved.tgz") })
+    }
+    excludedFields.set(ignoredNpmFields)
+}
+
+tasks.named<ComparePublishedNpmPackage>("comparePublishedNpmPackage") {
+    packageName.set(npmPackage)
+    dependsOn(if (deliveryMode == null) packRelease else verifyNpmAsset)
+}
+
+val expectedOperation = when {
+    deliveryMode == "fresh" || retryTarget != null -> NpmOperation.CHANGES
+    else -> NpmOperation.VERIFY
+}
+val deliverNpmPackage = tasks.named<DeliverNpmPackage>("deliverNpmPackage") {
+    if (deliveryMode != null) {
+        require(project.version.toString() == releaseVersion.get()) { "Expected npm release version to match the Gradle project version" }
+        dependsOn(verifyNpmAsset)
+        approvedSha256.set(providers.fileContents(approval.map { it.file("approved.sha256") }).asText.map { it.trim() })
+    }
+    approvedSha256.disallowChanges()
+    operation.set(expectedOperation)
+    operation.disallowChanges()
+    doFirst {
+        require(deliveryMode != null) {
+            "npm delivery requires the operation selected by the release workflow"
+        }
+    }
+}
+
+tasks.register("distributeReleaseNpm") {
+    group = "publishing"
     description = "Delivers the verified tarball after GitHub publication."
-    configureDistribution()
-    args.set(published.flatMap { it.elements }.map { assets ->
-        listOf("run", "release:publish", "--", assets.single().asFile.absolutePath)
-    })
+    dependsOn(deliverNpmPackage)
+}
+
+tasks.register("distributeNpm") {
+    group = "publishing"
+    description = "Verifies the exact npm target and compares changes before a cleared retry."
+    dependsOn(deliverNpmPackage)
 }

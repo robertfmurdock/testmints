@@ -14,6 +14,9 @@ on:
       plugin:
         description: Exact plugin ID for cleared or accepted
         type: string
+      npm-retry-target:
+        description: Exact package@version after confirming no accepted or pending npm upload. Leave empty to verify only.
+        type: string
   push:
     branches-ignore:
       - rebase-pull-request**
@@ -147,9 +150,23 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version || env.TAGGER_VERSION }}
           RECOVERY: ${{ inputs.recovery }}
           PLUGIN_ID: ${{ inputs.plugin }}
+          NPM_RETRY_TARGET: ${{ inputs.npm-retry-target }}
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
         run: |
+          if [[ -n "$NPM_RETRY_TARGET" && ( "$RECOVERY" != npm || "$GITHUB_RUN_ATTEMPT" != 1 ) ]]; then
+            echo "Authorize an npm retry in a new npm recovery dispatch" >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push || -n "$NPM_RETRY_TARGET" ]]; then
+            npm_version=$(node -p 'require("./javascript/package.json").packageManager.replace(/^npm@/, "")')
+            [[ "$npm_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            npm_prefix=$(mktemp -d)
+            trap 'rm -rf "$npm_prefix"' EXIT
+            npm install --global --prefix "$npm_prefix" --ignore-scripts "npm@$npm_version"
+            export PATH="$npm_prefix/bin:$PATH"
+            test "$(npm --version)" = "$npm_version"
+          fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             python3 -B gradle/stable_release.py release
           else

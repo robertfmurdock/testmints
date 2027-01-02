@@ -4,11 +4,9 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 
-import { packageContents } from "./package-contents.mjs";
-
 const exec = promisify(execFile);
 
-const probe = process.argv[2] === "--manifest";
+const probe = process.argv[2] === "--probe";
 const version = probe ? "0.0.0" : process.env.RELEASE_VERSION;
 
 if (version === undefined || !/^\d+\.\d+\.\d+$/.test(version)) {
@@ -58,16 +56,7 @@ try {
 	if (typeof filename !== "string")
 		throw new Error("npm pack did not report a tarball.");
 	const candidate = resolve(releaseDirectory, filename);
-	if (probe) {
-		const contents = await packageContents(candidate, version);
-		const entries = [...contents.keys()]
-			.sort()
-			.map((path) => [path, contents.get(path)]);
-		await writeFile(
-			resolve(root, "build/contents.json"),
-			JSON.stringify(entries),
-		);
-	} else console.log(candidate);
+	console.log(candidate);
 } finally {
 	await rm(stagingDirectory, { recursive: true, force: true });
 }

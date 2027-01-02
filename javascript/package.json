@@ -76,16 +76,13 @@
 		"release:pack": "npm run build && npm run release:stage",
 		"release:stage": "node scripts/pack-release.mjs",
 		"release:verify": "node scripts/verify-release-package.mjs",
-		"cards": "work-cards",
-		"release:publish": "node scripts/publish.mjs",
-		"release:manifest": "node scripts/pack-release.mjs --manifest"
+		"cards": "work-cards"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.12",
 		"@continuous-excellence/work-cards": "6.1.0",
 		"@playwright/test": "^1.66.1",
 		"@types/node": "^26.6.12",
-		"tar-stream": "^3.3.0",
 		"typescript": "^7.1.2",
 		"vitest": "^5.1.2"
 	}
