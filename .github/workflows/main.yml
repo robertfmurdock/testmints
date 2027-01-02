@@ -75,75 +75,39 @@ jobs:
           node-version-file: javascript/.node-version
           cache: npm
           cache-dependency-path: javascript/package-lock.json
-      - name: Install browser system dependencies
+      - name: Set up npm and browser dependencies
+        if: github.event_name == 'push' || inputs.recovery == 'npm'
+        run: |
+          ./gradlew :javascript:exportPublishingNpm --no-configuration-cache
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            ./gradlew :javascript:npmInstall
+            javascript/node_modules/.bin/playwright install-deps chromium
+          fi
+      - name: Determine release version 🔢
         if: github.event_name == 'push'
         run: |
-          ./gradlew :javascript:npmInstall
-          javascript/node_modules/.bin/playwright install-deps chromium
-      - name: Compare release and calculate version 🔢
-        if: github.event_name == 'push'
-        run: |
-          PREVIOUS_VERSION=$(./gradlew previousVersion -q)
-          [[ "$PREVIOUS_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "PREVIOUS_VERSION=$PREVIOUS_VERSION" >> "$GITHUB_ENV"
-          GITHUB_OUTPUT=$(mktemp) ./gradlew --no-configuration-cache -Pversion="$PREVIOUS_VERSION" \
-            -PfingerprintReleaseDecision=true -PexportToGithub=true \
-            :compareRelease --github --reports=all :calculateVersion --scan
+          GITHUB_OUTPUT=$(mktemp) ./gradlew determineReleaseVersion --no-configuration-cache \
+            -Pversion="$(./gradlew previousVersion -q)" -PfingerprintReleaseDecision=true --scan
+      - name: Plan publication
+        if: github.event_name == 'push' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')
+        run: ./gradlew planPublication --no-configuration-cache
       - name: Build 🔨
         if: github.event_name == 'push'
-        run: |
-          # Give the monitor its own process group so cleanup also stops sleep.
-          set -m
-          while true; do
-            free -m
-            df -h .
-            # Distinguish JVMs without logging command lines or credentials.
-            ps -eo pid,ppid,rss,comm,args --sort=-rss | awk '
-              NR == 1 { print "PID PPID RSS_KiB PROCESS"; next }
-              NR <= 11 {
-                name = $4
-                if ($4 == "java") {
-                  if (/KotlinCompileDaemon/) name = "KotlinCompileDaemon"
-                  else if (/GradleDaemon/) name = "GradleDaemon"
-                  else if (/GradleWorkerMain/) name = "GradleWorkerMain"
-                }
-                print $1, $2, $3, name
-              }'
-            sleep 15
-          done &
-          monitor=$!
-          set +m
-          trap 'kill -- "-$monitor" 2>/dev/null || true' EXIT
-
-          ./gradlew --max-workers=1 :checkRelease --no-configuration-cache -Pversion="$TAGGER_VERSION" --scan
+        run: ./gradlew check --max-workers=1 --no-configuration-cache -Pversion="$TAGGER_VERSION" --scan
       - uses: actions/upload-artifact@v7
         if: always() && github.event_name == 'push'
         with:
           name: ci-evidence
           path: build/dashboard/test-summary.json
-      - name: Plan and sign Maven publications
-        if: github.event_name == 'push' && !contains(env.TAGGER_VERSION, 'SNAPSHOT')
-        run: |
-          ./gradlew --no-configuration-cache -Pversion="$COMPARISON_VERSION" :planSelectivePublication --candidate="$TAGGER_VERSION"
-          ./gradlew --no-configuration-cache -Pversion="$COMPARISON_VERSION" :stageSelectivePublication -PselectiveKeyring="$ORG_GRADLE_PROJECT_publicationBaseline/release.gpg"
-      - name: Prepare npm recovery
-        if: github.event_name == 'workflow_dispatch' && inputs.recovery == 'npm'
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
-          RETRY_TARGET: ${{ inputs.npm-retry-target }}
-        run: ./gradlew --no-configuration-cache :prepareNpmRecovery -Pversion="$RELEASE_VERSION"
       - name: Release and distribute
         env:
           RELEASE_VERSION: ${{ inputs.version || env.TAGGER_VERSION }}
-          RECOVERY: ${{ inputs.recovery }}
+          RELEASE_ACTION: ${{ inputs.recovery || 'release' }}
           PLUGIN_ID: ${{ inputs.plugin }}
           NPM_RETRY_TARGET: ${{ inputs.npm-retry-target }}
-          TESTMINTS_NPM_DELIVERY: ${{ github.event_name == 'push' && 'fresh' || 'recover' }}
           GRADLE_PUBLISH_KEY: ${{ github.ref == 'refs/heads/master' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ github.ref == 'refs/heads/master' && !contains(env.TAGGER_VERSION, 'SNAPSHOT') && secrets.GRADLE_PUBLISH_SECRET }}
-        run: |
-          ./gradlew ${{ github.event_name == 'push' && ':release' || ':recoverRelease' }} \
-            -Pversion="$RELEASE_VERSION" --no-configuration-cache --no-daemon --continue
+        run: ./gradlew release -Pversion="$RELEASE_VERSION" --no-configuration-cache --no-daemon --continue
       - name: Update Contributions
         if: github.event_name == 'push'
         uses: robertfmurdock/coupling-contribution-action@v3

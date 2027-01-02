@@ -90,7 +90,7 @@ plugin or compile the generated API as appropriate. Check existing
 [plugin tests](../../plugins-test) before adding a harness.
 
 The [Linux workflow](../../.github/workflows/main.yml) runs versioned
-`:checkRelease` separately from release. It includes `assemble`, `check` and,
+`check` separately from `release`. It includes `assemble` and,
 for stable versions, the packaged npm consumer checks. Reproduce relevant version inputs
 when assessing packaging. Distinguish local checks, packaged artifacts and
 actual availability to a consumer. Never trigger publication just to collect
@@ -145,7 +145,7 @@ credentials and does not stage, upload or change the release workflow.
 
 ### Verify and stage a mixed release locally
 
-Use Python 3.9+, curl and gpgv. Start with a fresh baseline directory and
+Use curl and gpgv. Start with a fresh baseline directory and
 the independently approved `release.record`. For a mixed release also copy
 the matching approved `staged.sha256`. The record's comparison hashes alone
 cannot identify files delivered at other versions. Set `keyring` to an
@@ -203,24 +203,29 @@ and manual recovery by ref. Keep the built-in token with `contents: write`,
 `statuses: write` and `id-token: write`, plus the existing signing and registry
 secrets in Actions. Use the same checkout throughout.
 
-1. `:previousVersion` selects the tag for the comparison build. In decision
-   mode `:calculateVersion` waits for Fingerprint's report and forces a
+1. Run `./gradlew determineReleaseVersion` in decision mode at the tag
+   selected by `:previousVersion`. Give Fingerprint a fresh `GITHUB_OUTPUT`
+   file. `:calculateVersion` waits for Fingerprint's report and forces a
    snapshot on a verified match. Missing or ambiguous decisions fail the build.
-2. `:checkRelease` assembles and tests the selected version. Snapshots
-   go straight to `:release` for snapshot publication. For stable pushes,
-   Gradle also exports the checked npm executable on the Actions path and
-   [verifies the previous release](../../gradle/publication_release.py).
-   The next step receives the original comparison version, previous tag,
-   peeled commit and baseline directory. Keep these inputs until tagging.
-3. Request `:planSelectivePublication` and `:stageSelectivePublication` in
-   separate builds at the comparison version. Check the version and reason
+   For a stable candidate, [`preparePublicationBaseline`](../../convention-plugins/src/main/kotlin/com/zegreatrob/testmints/plugins/ReleaseBaseline.kt)
+   restores the previous immutable release and verifies the signed registry files.
+   Keep the original Maven comparison version, previous tag and peeled commit
+   available through staging and tagging.
+2. For a stable candidate, run `./gradlew planPublication`. It runs
+   `:planSelectivePublication` and `:stageSelectivePublication` in separate
+   builds at the comparison version. Fingerprint reads the plan while
+   configuring staging. Check the version and reason
    for each coordinate in the plan. Fingerprint validates the origin archives
    and delivery history. TestMints checks the Central and Portal files and
    signatures against the [trusted key](../../gradle/publication-key.asc)
    (`7DABA074279AF589474022C770AE01B343287D2F`). The reviewed 12.9.2 report
    authenticates pre-archive coordinates. Later origins require immutable
    archives. Successful staging exports the approved ZIP digest.
-4. Request `:release` explicitly at the candidate version with `--continue`
+3. Run `./gradlew check` at the selected version. This includes assembly and
+   tests, plus the packaged npm consumer checks for a stable candidate.
+   Failed checks stop the workflow before any tag or registry write.
+4. Run `./gradlew release` for snapshot publication or a stable release
+   at the candidate version with `--continue`
    and a fresh Gradle process. The master head, latest release, checkout,
    staged digest and published tag must match. GitHub receives the ZIP,
    uniform comparison evidence and npm tarball. GitHub publication gates
@@ -238,9 +243,10 @@ means the upload has yet to start, including during a quota pause.
 ### Recover a published release
 
 Use **Build → Run workflow** on `master` with the exact published version.
-This runs `:recoverRelease` without tagging or rebuilding the candidate.
-For npm, `:prepareNpmRecovery` first checks the original commit status and
-exports the release SHA. A cleared retry also selects the pinned npm CLI.
+This runs `./gradlew release` with the recovery action. The manual workflow
+does not apply Tagger or rebuild the candidate. For npm, Gradle checks the
+original commit status and passes the release SHA to the asset verifier.
+The runner selects the pinned npm CLI during setup.
 Check its commit statuses, workflow logs and registries before retrying.
 Use the same archive throughout. If history cannot be read, restore access
 before retrying.

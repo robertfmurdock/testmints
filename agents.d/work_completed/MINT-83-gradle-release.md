@@ -54,7 +54,7 @@ Let Gradle own the decisions and ordering across the existing builds.
    significant upstream choices with RoB before adding a workaround.
 3. Switch the ordinary job to the simpler path. Remove superseded scripts,
    launchers, inputs and duplicate evidence collection. Check who consumes
-   each artifact and coordinate runner diagnostics with [MINT-78](../work/MINT-78-linux-runner.md).
+   each artifact and coordinate runner diagnostics with [MINT-78](MINT-78-linux-runner.md).
    Update operator instructions and verify the remaining recovery paths.
 
 ## Execution log

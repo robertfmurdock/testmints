@@ -66,8 +66,15 @@ cannot establish the cause.
   735 up-to-date results. The dashboard reported 1,282 passes. This
   checks the graph locally and does not reproduce hosted memory limits.
 
+- 2027-01-02 — The [one-worker run](https://github.com/robertfmurdock/testmints/actions/runs/53247583715/job/164897138547)
+  passed in 10m 36s with 931 MiB available at the low point. It reused
+  one of 1,857 comparable tasks, like the two-worker shutdown. Both
+  filled swap. MINT-84 keeps the single worker and removes the temporary
+  sampling loop to restore a direct Gradle check.
+
 ## Outcome
 
 Two workers can complete the build but did not prevent another shutdown.
 The samples point to memory pressure. Full swap also occurred on a green
-run. Awaiting the next hosted push to evaluate the one-worker limit.
+run. Keep one worker based on the matched low-reuse run. The evidence does
+not establish the cause of the shutdown.

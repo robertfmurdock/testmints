@@ -5,11 +5,10 @@ Tagger selects a shared release version. For example,
 a Kotlin change can release 12.8.5 while npm stays on 0.0.20. A changed package at 12.8.6 goes straight to 12.8.6.
 Branches and snapshots never publish npm packages.
 
-Run these commands at the repository root to rehearse without publishing.
+Run this command at the repository root to rehearse without publishing.
 
 ```sh
-./gradlew assemble check -Pversion=12.8.5
-./gradlew :javascript:verifyRelease -Pversion=12.8.5
+./gradlew check -Pversion=12.8.5
 ```
 
 Before tagging, the [tarball check](../scripts/verify-release-package.mjs)
@@ -20,8 +19,8 @@ install just their own runner. Check the consumer's dependency tree first
 if verification reports an unexpected runner. Installing every runner together
 would hide a required peer that npm added automatically.
 
-For a stable version, the release workflow invokes Gradle with the npm delivery
-mode and attaches the verified tarball to the GitHub release. Once GitHub publication succeeds,
+For a stable version, the release workflow invokes Gradle with the release
+action and attaches the verified tarball to the GitHub release. Once GitHub publication succeeds,
 Gradle runs the applicable registry publishers. npm delivery checks that the
 remote tag identifies the tested master commit and the tarball matches
 the GitHub asset's SHA-256 digest.

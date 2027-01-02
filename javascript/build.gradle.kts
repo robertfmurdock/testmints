@@ -1,5 +1,6 @@
 import com.github.gradle.node.npm.task.NpmTask
 import com.github.gradle.node.task.NodeTask
+import com.zegreatrob.testmints.plugins.prepareNpmRecovery
 import com.zegreatrob.tools.fingerprint.FingerprintTask
 import com.zegreatrob.tools.npm.CompareNpmPackages
 import com.zegreatrob.tools.npm.ComparePublishedNpmPackage
@@ -167,8 +168,11 @@ tasks.register<NpmTask>("verifyRelease") {
 }
 
 val npmPackage = "@continuous-excellence/testmints-js"
-val deliveryMode = providers.environmentVariable("TESTMINTS_NPM_DELIVERY").orNull
-require(deliveryMode in setOf(null, "fresh", "recover")) { "Invalid npm delivery mode" }
+val deliveryMode = when (providers.environmentVariable("RELEASE_ACTION").orNull) {
+    "release" -> "fresh"
+    "npm" -> "recover"
+    else -> null
+}
 val retryTarget = providers.environmentVariable("NPM_RETRY_TARGET").filter { it.isNotBlank() }.orNull
 require(retryTarget == null || deliveryMode == "recover" && retryTarget == "$npmPackage@${releaseVersion.orNull}") {
     "Expected an exact npm recovery target for the release version"
@@ -176,6 +180,22 @@ require(retryTarget == null || deliveryMode == "recover" && retryTarget == "$npm
 
 val approval = layout.buildDirectory.dir("npm/approval")
 val published = configurations.named("publishedRelease")
+abstract class RecoveryTools {
+    @get:Inject
+    abstract val operations: ExecOperations
+}
+
+tasks.register("prepareNpmRecovery") {
+    val exec = objects.newInstance<RecoveryTools>().operations
+    val state = layout.buildDirectory.dir("npm/recovery").get().asFile
+    val version = releaseVersion
+    val retry = retryTarget != null
+    doLast {
+        state.deleteRecursively()
+        exec.prepareNpmRecovery(version.get(), retry, state)
+    }
+}
+
 val verifyNpmAsset = tasks.register<NodeTask>("verifyNpmAsset") {
     group = "publishing"
     script.set(file("scripts/verify-release-asset.mjs"))
@@ -189,6 +209,11 @@ val verifyNpmAsset = tasks.register<NodeTask>("verifyNpmAsset") {
         })
     } else {
         args.set(approval.map { output -> listOf(output.asFile.absolutePath) })
+        if (deliveryMode == "recover") {
+            val state = layout.buildDirectory.dir("npm/recovery")
+            dependsOn("prepareNpmRecovery")
+            environment.put("RELEASE_SHA", providers.fileContents(state.map { it.file("commit") }).asText)
+        }
     }
 }
 

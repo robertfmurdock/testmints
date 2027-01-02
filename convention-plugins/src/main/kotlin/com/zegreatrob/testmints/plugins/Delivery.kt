@@ -7,6 +7,9 @@ import com.zegreatrob.tools.PublishedModule
 import com.zegreatrob.tools.PublishedOrigin
 import com.zegreatrob.tools.archive.recoverSelectiveArchive
 import com.zegreatrob.tools.archive.requiredPublications
+import groovy.json.JsonSlurper
+import java.util.Base64
+import java.util.UUID
 import org.gradle.process.ExecOperations
 import java.io.File
 import java.net.URI
@@ -93,16 +96,11 @@ internal class ApprovedRelease(
 private class HostedRegistries(
     private val exec: ExecOperations,
     private val directory: File,
-    private val variables: Map<String, String>,
+    private val version: String,
 ) : Registries {
-    private val client = HttpClient.newHttpClient()
-
-    fun run(vararg args: String) {
-        exec.exec {
-            environment(variables)
-            commandLine("python3", "-B", "gradle/registry.py", directory, *args)
-        }
-    }
+    private val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
+    private val verified = directory.resolve("verified")
+    private val plugins by lazy { verified.inventory().filter { it.plugin && it.advance } }
 
     override fun central(files: Map<String, ByteArray>) {
         ZipOutputStream(directory.resolve("central.zip").outputStream()).use { zip ->
@@ -121,7 +119,25 @@ private class HostedRegistries(
                 }
             }
         }
-        run("central")
+        val username = requireNotNull(System.getenv("SONATYPE_USERNAME"))
+        val password = requireNotNull(System.getenv("SONATYPE_PASSWORD"))
+        val token = Base64.getEncoder().encodeToString("$username:$password".toByteArray())
+        fun post(path: String, vararg args: String) = exec.output(
+            "curl", "-q", "-fsS", "--max-time", "300", "-X", "POST", "-H", "@-", *args,
+            "https://central.sonatype.com/api/v1/publisher/$path", input = "Authorization: Bearer $token\n",
+        )
+        val deployment = UUID.fromString(post("upload?publishingType=AUTOMATIC", "-F", "bundle=@${directory.resolve("central.zip")}"))
+        println("Inspect Central deployment $deployment")
+        repeat(90) {
+            val status = JsonSlurper().parseText(post("status?id=$deployment")) as Map<*, *>
+            require(status["deploymentId"] == deployment.toString()) { "Unexpected deployment $status" }
+            when (status["deploymentState"]) {
+                "PUBLISHED" -> return
+                "PENDING", "VALIDATING", "PUBLISHING" -> Thread.sleep(10_000)
+                else -> error("Central deployment failed: $status")
+            }
+        }
+        error("Inspect deployment $deployment and propagation before retry")
     }
 
     override fun digest(path: String): String? {
@@ -135,8 +151,43 @@ private class HostedRegistries(
         }
     }
 
-    override fun verifyPortal(id: String, present: Boolean) = run(if (present) "present" else "absent", id)
-    override fun portal(id: String) = run("portal", id)
+    private fun plugin(id: String): List<Payload> {
+        val marker = plugins.single { it.coordinate == "$id:$id.gradle.plugin" && it.marker }
+        val implementation = plugins.filter { it.project == marker.project && it.publication == "pluginMaven" }
+        require(implementation.map { it.coordinate }.distinct().single() == "com.zegreatrob.testmints${marker.project}")
+        return implementation + marker
+    }
+
+    override fun verifyPortal(id: String, present: Boolean) {
+        for (file in plugin(id)) for (path in file.portalFiles) {
+            val request = HttpRequest.newBuilder(URI("https://plugins.gradle.org/m2/$path"))
+                .timeout(Duration.ofSeconds(60)).build()
+            val response = client.send(request, HttpResponse.BodyHandlers.ofByteArray())
+            if (!present) {
+                require(response.statusCode() == 404) { "Expected missing Portal file $path, got ${response.statusCode()}" }
+                continue
+            }
+            require(response.statusCode() == 200) { "Portal returned ${response.statusCode()} for $path" }
+            val local = verified.resolve("repository/$path")
+            if (file.marker) {
+                val remote = directory.resolve("remote.pom")
+                remote.writeBytes(response.body())
+                verifyPortalMarker(local, remote)
+            } else require(local.readBytes().contentEquals(response.body())) { "Conflicting Portal bytes: $path" }
+        }
+    }
+
+    override fun portal(id: String) {
+        val root = Files.createTempDirectory(directory.toPath(), "plugin").toFile()
+        val files = plugin(id)
+        for (path in files.flatMap { it.portalFiles }) verified.resolve("repository/$path").copyTo(root.resolve(path))
+        exec.exec {
+            commandLine(
+                "./gradlew", "-p", "plugins", "--no-configuration-cache", "-Pversion=$version",
+                "-PapprovedPluginRepository=$root", "-PapprovedPluginId=$id", "${files.first().project}:submitApprovedPlugin",
+            )
+        }
+    }
 }
 
 internal fun recoverApprovedRelease(archive: File, version: String, approval: String, destination: File): ApprovedRelease {
@@ -147,42 +198,23 @@ internal fun recoverApprovedRelease(archive: File, version: String, approval: St
 fun ExecOperations.distributeMaven(version: String, action: String, plugin: String, paused: Boolean, expected: String?) {
     val directory = Files.createTempDirectory("distribution").toFile()
     try {
-        val operation = if (action == "verify") "verify" else "download"
-        exec { commandLine("python3", "-B", "gradle/publication_release.py", operation, version, directory) }
-        if (action == "verify") return
-        exec {
-            environment("RELEASE_VERSION", version)
-            commandLine("python3", "-B", "gradle/registry.py", directory, "history")
+        val approval = downloadArchive(directory, version)
+        if (action == "verify") return fetchApprovedBaseline(directory, version, approval)
+        val commit = releaseCommit(version)
+        if (action == "release") {
+            require(approval == expected && commit == System.getenv("GITHUB_SHA")) { "Published release changed" }
         }
-        deliver(directory, version, action, plugin, paused, expected)
+        val release = recoverApprovedRelease(directory.resolve("publications.zip"), version, approval, directory.resolve("verified"))
+        val history = history(version, commit)
+        release.deliver(
+            HostedRegistries(this, directory, version), history.read(), history::record,
+            stagingClear = action == "staging-clear",
+            clear = plugin.takeIf { action == "cleared" },
+            accepted = plugin.takeIf { action == "accepted" },
+            fresh = action == "release",
+            paused = paused,
+        )
     } finally {
         directory.deleteRecursively()
     }
-}
-
-private fun ExecOperations.deliver(directory: File, version: String, action: String, plugin: String, paused: Boolean, expected: String?) {
-    val approval = directory.resolve("approval").readText()
-    val sha = directory.resolve("commit").readText()
-    if (action == "release") {
-        require(approval == expected && sha == System.getenv("GITHUB_SHA")) { "Published release changed" }
-    }
-    val release = recoverApprovedRelease(directory.resolve("publications.zip"), version, approval, directory.resolve("verified"))
-    val history = directory.resolve("history").readLines().associate {
-        val (name, state) = it.split('\t')
-        name to DeliveryState.valueOf(state)
-    }
-    val hosted = HostedRegistries(
-        this,
-        directory,
-        mapOf("PUBLICATION_APPROVAL" to approval, "RELEASE_SHA" to sha, "RELEASE_VERSION" to version),
-    )
-    release.deliver(
-        hosted, history,
-        { name, state -> hosted.run("record", name, state.name) },
-        stagingClear = action == "staging-clear",
-        clear = plugin.takeIf { action == "cleared" },
-        accepted = plugin.takeIf { action == "accepted" },
-        fresh = action == "release",
-        paused = paused,
-    )
 }
