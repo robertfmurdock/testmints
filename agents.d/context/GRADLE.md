@@ -203,18 +203,23 @@ per-ref concurrency group also serializes manual recovery. Use the built-in
 GitHub token with `contents: write`, `statuses: write` and `id-token: write`.
 Keep the existing signing and registry secrets in Actions.
 
-The first comparison reconstructs 12.9.2 from its pinned publication report.
-Later runs use the previous immutable release’s `publications.zip` and its
-GitHub asset digest. Preparation verifies both registries against the
-[trusted public key](../../gradle/publication-key.asc)
-(`7DABA074279AF589474022C770AE01B343287D2F`) before planning at the original
-comparison version. The log shows the assignments, reasons and destinations.
+The driver pins the previous immutable release by tag and commit and keeps its
+`publications.zip` and verified baseline until tagging finishes. Fingerprint
+validates the original release evidence and delivery history, plans changes
+across the libraries and plugins builds, and writes the new ZIP. TestMints
+checks the Central and Portal payloads against the approved archive and verifies
+signatures with the [trusted public key](../../gradle/publication-key.asc)
+(`7DABA074279AF589474022C770AE01B343287D2F`) before approving the stage.
+The reviewed 12.9.2 report authenticates retained coordinates from before the
+first archive. Current and later baselines require their immutable ZIP.
 
-The [release driver](../../gradle/stable_release.py) checks the baseline,
-branch head and staged digest before tagging. GitHub receives the archive,
-uniform comparison evidence and npm tarball. npm promotion depends on
-GitHub publication. Maven and Portal use the published archive after
-checking the tag’s commit and the archive digest against the local build.
+The [release driver](../../gradle/stable_release.py) confirms the latest
+release, branch head and staged digest before tagging. Fingerprint checks the
+same checkout and baseline when Tagger runs and verifies the published tag.
+GitHub receives the archive, uniform comparison evidence and npm tarball.
+npm promotion depends on GitHub publication. Maven and Portal deliver from the
+published archive after the driver checks its digest and the tag's commit.
+The delivery runner verifies the archive inventory before it calls a registry.
 
 Delivery history lives in commit statuses on the **release tag’s commit**.
 Look for `distribution/<version>/Central`, `distribution/<version>/Portal/<plugin-id>`

@@ -3,9 +3,10 @@ package com.zegreatrob.testmints.plugins
 import com.zegreatrob.tools.DeliveryEvidence
 import com.zegreatrob.tools.DeliveryState
 import com.zegreatrob.tools.PublishedDelivery
-import com.zegreatrob.tools.PublishedFile
 import com.zegreatrob.tools.PublishedModule
 import com.zegreatrob.tools.PublishedOrigin
+import com.zegreatrob.tools.archive.recoverSelectiveArchive
+import com.zegreatrob.tools.archive.requiredPublications
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
@@ -15,21 +16,8 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import java.util.zip.ZipInputStream
 
 internal fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
-
-private class Payload(override val bytes: ByteArray) : PublishedFile {
-    override val digest = sha256(bytes)
-}
-
-private class Origin(override val version: String, override val deployed: Set<String>) : PublishedOrigin
-
-private class Module(
-    override val archive: Origin,
-    override val name: String,
-    override val files: Map<String, Payload>,
-) : PublishedModule<Origin>
 
 internal interface Registries {
     fun central(files: Map<String, ByteArray>)
@@ -38,33 +26,12 @@ internal interface Registries {
     fun portal(id: String)
 }
 
-internal class ApprovedRelease(archive: File, private val approval: String, private val version: String) {
-    private val modules: List<Module>
-    private val plugins: Set<String>
-
-    init {
-        val bytes = archive.readBytes()
-        require(sha256(bytes) == approval) { "Archive differs from approval" }
-        val entries = mutableMapOf<String, ByteArray>()
-        ZipInputStream(bytes.inputStream()).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                require(entries.put(entry.name, zip.readBytes()) == null)
-            }
-        }
-        fun rows(name: String) = entries.getValue(name).decodeToString().lines().filter(String::isNotEmpty).map { it.split('\t') }
-        val origins = rows("origins.tsv").groupBy({ it.first() }, { it.last() })
-            .mapValues { (id, names) -> Origin(id, names.toSet()) }
-        modules = rows("files.tsv").groupBy { it[1] }.map { (name, rows) ->
-            val origin = origins.getValue(rows.map { it.first() }.distinct().single())
-            require(name in origin.deployed)
-            val files = rows.flatMap { (_, _, path) -> listOf(path, "$path.asc") }
-            Module(origin, name, files.associateWith { Payload(entries.getValue("repository/$it")) })
-        }
-        require(modules.isNotEmpty())
-        plugins = modules.filter { it.origin == version && it.name.endsWith(".gradle.plugin") }
-            .mapTo(sortedSetOf()) { it.name.substringBefore(':') }
-    }
+internal class ApprovedRelease(
+    private val modules: List<PublishedModule<PublishedOrigin>>,
+    private val version: String,
+) {
+    private val plugins = modules.filter { it.origin == version && it.name.endsWith(".gradle.plugin") }
+        .mapTo(sortedSetOf()) { it.name.substringBefore(':') }
 
     fun deliver(
         registries: Registries,
@@ -165,10 +132,15 @@ private class HostedRegistries(private val directory: File) : Registries {
     override fun portal(id: String) = run("portal", id)
 }
 
+internal fun recoverApprovedRelease(archive: File, version: String, approval: String, destination: File): ApprovedRelease {
+    val verified = recoverSelectiveArchive(archive, version, approval, destination)
+    return ApprovedRelease(verified.requiredPublications(destination.resolve("repository")), version)
+}
+
 fun main(args: Array<String>) {
     val (path, version, approval, action) = args
     val directory = File(path)
-    val release = ApprovedRelease(directory.resolve("publications.zip"), approval, version)
+    val release = recoverApprovedRelease(directory.resolve("publications.zip"), version, approval, directory.resolve("verified"))
     val history = directory.resolve("history").readLines().associate {
         val (name, state) = it.split('\t')
         name to DeliveryState.valueOf(state)

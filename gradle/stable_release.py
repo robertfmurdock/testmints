@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from publication_inventory import digest, fetch_baseline, require
-from publication_release import BOOTSTRAP, bootstrap, prepare, restore
+from publication_release import prepare, restore
 from registry import history, record
 
 
@@ -49,18 +49,20 @@ def publish(version):
     previous = latest()
     with TemporaryDirectory() as workspace:
         baseline = Path(workspace)
-        if previous == BOOTSTRAP:
-            download(baseline, previous, "publication-fingerprints.tsv")
-            bootstrap(baseline)
-        else:
-            approval = download(baseline, previous, "publications.zip")
-            restore(baseline / "publications.zip", approval, previous, baseline)
-        approval = prepare(previous, version, baseline, keyring(baseline))
-    require(latest() == previous, "Release baseline changed during staging")
-    require(output("git", "ls-remote", "origin", "refs/heads/master").split()[0] == output("git", "rev-parse", "HEAD"),
-            "Master advanced during staging")
-    result = subprocess.run(["./gradlew", "release", f"-Pversion={version}", "--no-configuration-cache"],
-                            env={**os.environ, "PUBLICATION_APPROVAL": approval})
+        previous_commit = release_sha(previous)
+        approval = download(baseline, previous, "publications.zip")
+        restore(baseline / "publications.zip", approval, previous, baseline)
+        comparison_args = [
+            f"-PpublicationPreviousTag={previous}",
+            f"-PpublicationPreviousCommit={previous_commit}",
+        ]
+        approval = prepare(previous, version, baseline, keyring(baseline), comparison_args)
+        require(latest() == previous, "Release baseline changed during staging")
+        require(output("git", "ls-remote", "origin", "refs/heads/master").split()[0] == output("git", "rev-parse", "HEAD"),
+                "Master advanced during staging")
+        result = subprocess.run(["./gradlew", "release", f"-Pversion={version}", "--no-configuration-cache",
+                                 f"-PpublicationBaseline={baseline}", *comparison_args],
+                                env={**os.environ, "PUBLICATION_APPROVAL": approval})
     return approval, result
 
 

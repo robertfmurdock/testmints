@@ -2,11 +2,12 @@ package com.zegreatrob.testmints.plugins
 
 import com.zegreatrob.testmints.setup
 import com.zegreatrob.tools.DeliveryState
+import com.zegreatrob.tools.PublishedFile
+import com.zegreatrob.tools.PublishedModule
+import com.zegreatrob.tools.PublishedOrigin
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -199,15 +200,14 @@ class DeliveryTest {
     }
 
     @Test
-    fun whenTheApprovedArchiveIsReplacedNoWriterRuns() = setup(release()) {
-        archive.appendText("changed")
+    fun whenTheApprovedArchiveIsReplacedRecoveryRejectsIt() = setup(directory.root) {
+        resolve("release.zip").writeText("changed after approval")
     } exercise {
-        attempt(fresh = true)
+        runCatching {
+            recoverApprovedRelease(resolve("release.zip"), "2.0.0", sha256("approved".toByteArray()), resolve("verified"))
+        }
     } verify {
         assertTrue(it.exceptionOrNull()?.message.orEmpty().contains("approval"))
-        assertTrue(statuses.isEmpty())
-        assertEquals(emptyList(), uploads)
-        assertEquals(emptyList(), submissions)
     }
 
     private fun release() = LocalRegistries(directory.root)
@@ -215,42 +215,38 @@ class DeliveryTest {
     private class LocalRegistries(val store: File) : Registries {
         val action = "mint.action"
         val logs = "mint.logs"
-        val archive = store.resolve("release.zip")
         val statuses = mutableMapOf<String, DeliveryState>()
         val uploads = mutableListOf<String>()
         val submissions = mutableListOf<String>()
         val advanced = mutableListOf<String>()
         var failAt: String? = null
-        val approval: String
+        private val modules = buildList {
+            add(module("1", "mint:standard", "jar"))
+            add(module("2", "mint:bom", "pom"))
+            for (id in listOf(action, logs)) {
+                add(module("2", "$id:$id.gradle.plugin", "pom"))
+                add(module("2", "mint:${id.substringAfter('.')}", "jar"))
+            }
+        }
 
-        init {
-            ZipOutputStream(archive.outputStream()).use { zip ->
-                fun entry(name: String, value: String) {
-                    zip.putNextEntry(ZipEntry(name))
-                    zip.write(value.toByteArray())
-                    zip.closeEntry()
+        private fun module(version: String, coordinate: String, extension: String): PublishedModule<PublishedOrigin> {
+            val (group, artifact) = coordinate.split(':')
+            val path = "${group.replace('.', '/')}/$artifact/$version/$artifact-$version.$extension"
+            val paths = listOf(path, "$path.asc")
+            if (version == "2") advanced.addAll(paths)
+            return object : PublishedModule<PublishedOrigin> {
+                override val name = coordinate
+                override val archive = object : PublishedOrigin {
+                    override val version = version
+                    override val deployed = setOf(coordinate)
                 }
-                val index = StringBuilder()
-                fun module(version: String, name: String, extension: String) {
-                    val (group, artifact) = name.split(':')
-                    val path = "${group.replace('.', '/')}/$artifact/$version/$artifact-$version.$extension"
-                    index.appendLine("$version\t$name\t$path")
-                    for (file in listOf(path, "$path.asc")) {
-                        entry("repository/$file", file)
-                        if (version == "2") advanced.add(file)
+                override val files = paths.associateWith { path ->
+                    object : PublishedFile {
+                        override val bytes = path.toByteArray()
+                        override val digest = sha256(bytes)
                     }
                 }
-                module("1", "mint:standard", "jar")
-                module("2", "mint:bom", "pom")
-                for (id in listOf(action, logs)) {
-                    module("2", "$id:$id.gradle.plugin", "pom")
-                    module("2", "mint:${id.substringAfter('.')}", "jar")
-                }
-                entry("files.tsv", index.toString())
-                entry("origins.tsv", "1\tmint:standard\n1\tmint:bom\n" +
-                    index.lines().filter { it.startsWith("2\t") }.joinToString("") { it.substringBeforeLast('\t') + "\n" })
             }
-            approval = sha256(archive.readBytes())
         }
 
         fun attempt(
@@ -260,13 +256,7 @@ class DeliveryTest {
             fresh: Boolean = false,
             paused: Boolean = false,
         ) = runCatching {
-            val checkout = store.resolve("checkout").apply { check(mkdir()) }
-            try {
-                val release = ApprovedRelease(archive.copyTo(checkout.resolve("release.zip")), approval, "2")
-                release.deliver(this, statuses.toMap(), statuses::put, stagingClear, clear, accepted, fresh, paused)
-            } finally {
-                checkout.deleteRecursively()
-            }
+            ApprovedRelease(modules, "2").deliver(this, statuses.toMap(), statuses::put, stagingClear, clear, accepted, fresh, paused)
         }
 
         override fun central(files: Map<String, ByteArray>) {

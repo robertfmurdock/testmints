@@ -1,4 +1,5 @@
 import com.zegreatrob.testmints.plugins.publishReleaseCandidate
+import com.zegreatrob.tools.archive.GitHubComparison
 import com.zegreatrob.tools.selectivePublication
 import com.zegreatrob.tools.workcards.NextWorkCardTask
 import nl.littlerobots.vcu.plugin.versionSelector
@@ -110,12 +111,28 @@ require(!providers.gradleProperty("stageBeforeTag").isPresent && !providers.grad
     "Use the approved publication archive for stable delivery"
 }
 
-selectivePublication(
-    previous = publicationBaseline.resolve("release.record"),
-    repository = publicationBaseline.resolve("repository"),
-)
+val previousTag = providers.gradleProperty("publicationPreviousTag")
+if (previousTag.isPresent) {
+    selectivePublication(
+        producers = mavenBuilds.toSet(),
+        github = providers.provider {
+            GitHubComparison(
+                providers.environmentVariable("GITHUB_REPOSITORY").get(),
+                previousTag.get(),
+                providers.gradleProperty("publicationPreviousCommit").get(),
+                publicationBaseline,
+            )
+        },
+        uniformManifestSha256 = "5dae060cc07caedcd5f80d7af81a1651005c53e9028b9316d956b6cf4e99e622",
+    )
+} else {
+    selectivePublication(
+        previous = publicationBaseline.resolve("release.record"),
+        repository = publicationBaseline.resolve("repository"),
+    )
+}
 
-// The Maven planner captures the producer list above. Include npm in aggregate comparisons.
+// Only Maven producers participate in the deployment plan.
 fingerprintConfig.includedBuilds.add("javascript")
 
 val inventoryScript = file("gradle/publication_inventory.py")
@@ -155,9 +172,12 @@ tasks.named("stageSelectivePublication") {
     val script = inventoryScript
     val baseline = publicationBaseline
     val keyring = publicKeyring
-    doLast {
+    val verifySignatures = Action<Task> {
         check.operations.exec { commandLine("python3", script, baseline, keyring.get(), "--stage", directory) }
     }
+    // The included builds have staged their files when the root task begins.
+    // Verify before Fingerprint seals the ZIP and records approval.
+    if (previousTag.isPresent) doFirst(verifySignatures) else doLast(verifySignatures)
 }
 
 // Recheck the Central quota pause when Gradle reuses the configuration cache.
@@ -249,11 +269,13 @@ tasks {
     if (stable) {
         tag {
             dependsOn(assemble, "validateGithubReleaseAssets")
+            val coordinated = previousTag.isPresent
             val ref = providers.environmentVariable("GITHUB_REF")
             val archive = approvedArchive
             val expected = approval
             val requested = gradle.startParameter.taskNames.map { it.removePrefix(":") }
             doFirst {
+                require(coordinated) { "Prepare a coordinated publication before creating a stable tag" }
                 require(expected.isPresent && MessageDigest.getInstance("SHA-256")
                     .digest(archive.get().asFile.readBytes()).toHexString() == expected.get()) {
                     "Stable releases require the reviewed publications.zip"
