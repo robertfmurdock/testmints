@@ -3,12 +3,12 @@
 ## Goal
 
 Determine whether memory or disk pressure accompanies the hosted runner
-shutdowns and whether the Linux build completes with two Gradle workers.
+shutdowns and whether reducing Gradle concurrency keeps the Linux build running.
 
 ## Flow
 
-On a push, inspect the Build step for memory, swap and workspace disk
-usage every 15 seconds alongside Gradle output.
+On a push, inspect the Build step for memory, swap, workspace disk usage
+and the ten largest processes by resident memory every 15 seconds.
 
 ## Constraints and acceptance evidence
 
@@ -21,6 +21,9 @@ cannot establish the cause.
 1. Cap Gradle workers and log resource usage during the build.
 2. Compare the last samples and cache hits on the next hosted build with
    the [failed run](https://github.com/robertfmurdock/testmints/actions/runs/53176028234).
+3. Compare one worker with two under similarly low task cache reuse.
+   Check elapsed time and the largest resident processes before deciding
+   whether to keep the limit.
 
 ## Execution log
 
@@ -34,7 +37,37 @@ cannot establish the cause.
 - Replayed the parsed workflow step in Linux with a Gradle stub. Observed
   two samples in 16 seconds, preserved exits 0 and 42 and verified no
   running sleep remained after either exit.
+- 2027-01-01 — Compared the monitored Build step on three master pushes.
+  Counted `FROM-CACHE` once per task path among the 1,855 paths logged
+  in all three steps. Available memory and swap are in MiB.
+
+  | Run | Cache hits | Minimum available | Last available | Last swap used | Free disk |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | [Passed](https://github.com/robertfmurdock/testmints/actions/runs/53237485691) | 2 | 348 | 2,363 | 3,071 | 75 GiB |
+  | [Passed checks, npm confirmation failed](https://github.com/robertfmurdock/testmints/actions/runs/53241824049) | 70 | 2,797 | 2,802 | 196 | 76 GiB |
+  | [Runner shutdown](https://github.com/robertfmurdock/testmints/actions/runs/53245462725) | 1 | 168 | 168 | 3,071 | 76 GiB |
+
+  The last sample on ab28758b preceded the shutdown signal by 3.8 seconds.
+  Available memory fell from 1,379 to 920 to 168 MiB in the last 30 seconds.
+  GitHub reported cancellation during `:checkRelease` for 12.9.6-SNAPSHOT.
+  No release step ran. No kernel out-of-memory event appeared in the log.
+- Reduced the outer `:checkRelease` invocation to one worker to limit
+  overlap between compilation, tests and nested builds. Nested Gradle
+  invocations still have their own worker limits. Left comparison and
+  publication alone. Sample PID, parent PID, RSS in KiB and process name.
+  Recognize common JVM roles without printing arguments.
+- Parsed the workflow and ran its Build script under Bash with a Gradle
+  stub in a network-disabled Ubuntu container. Checked the snapshot
+  arguments, two samples in 16 seconds, JVM identification, omission of
+  a sentinel argument, exits 0 and 42 and cleanup of the monitor's sleep.
+- On macOS with JDK 21, `./gradlew --max-workers=1 :checkRelease
+  --no-configuration-cache -Pversion=12.9.6-SNAPSHOT --no-daemon` passed
+  in 3m 7s, including root check. Gradle executed 755 tasks and reused
+  735 up-to-date results. The dashboard reported 1,282 passes. This
+  checks the graph locally and does not reproduce hosted memory limits.
 
 ## Outcome
 
-Awaiting a hosted push build to evaluate the two-worker limit.
+Two workers can complete the build but did not prevent another shutdown.
+The samples point to memory pressure. Full swap also occurred on a green
+run. Awaiting the next hosted push to evaluate the one-worker limit.

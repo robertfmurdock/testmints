@@ -97,13 +97,25 @@ jobs:
           while true; do
             free -m
             df -h .
+            # Distinguish JVMs without logging command lines or credentials.
+            ps -eo pid,ppid,rss,comm,args --sort=-rss | awk '
+              NR == 1 { print "PID PPID RSS_KiB PROCESS"; next }
+              NR <= 11 {
+                name = $4
+                if ($4 == "java") {
+                  if (/KotlinCompileDaemon/) name = "KotlinCompileDaemon"
+                  else if (/GradleDaemon/) name = "GradleDaemon"
+                  else if (/GradleWorkerMain/) name = "GradleWorkerMain"
+                }
+                print $1, $2, $3, name
+              }'
             sleep 15
           done &
           monitor=$!
           set +m
           trap 'kill -- "-$monitor" 2>/dev/null || true' EXIT
 
-          ./gradlew --max-workers=2 :checkRelease --no-configuration-cache -Pversion="$TAGGER_VERSION" --scan
+          ./gradlew --max-workers=1 :checkRelease --no-configuration-cache -Pversion="$TAGGER_VERSION" --scan
       - uses: actions/upload-artifact@v7
         if: always() && github.event_name == 'push'
         with:
