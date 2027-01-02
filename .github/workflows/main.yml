@@ -32,7 +32,6 @@ jobs:
     concurrency:
       group: ${{ github.ref }}-linux
     env:
-      FINGERPRINT_MATCHES_PREVIOUS: "false"
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
@@ -85,19 +84,28 @@ jobs:
         run: |
           ./gradlew :javascript:npmInstall
           javascript/node_modules/.bin/playwright install-deps chromium
-      - name: Check Fingerprint 🔨
-        id: fingerprint
+      - name: Compare release and calculate version 🔢
         if: github.event_name == 'push'
-        continue-on-error: true
         run: |
           PREVIOUS_VERSION=$(./gradlew previousVersion -q)
-          ./gradlew -q --continue -Pversion="$PREVIOUS_VERSION" \
-            :compareRelease --github --reports=all --export-match
-      - name: Generate Version 🔢
-        if: github.event_name == 'push'
-        env:
-          FORCE_SNAPSHOT: ${{ steps.fingerprint.outcome == 'success' && env.FINGERPRINT_MATCHES_PREVIOUS == 'true' }}
-        run: ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$FORCE_SNAPSHOT" --scan
+          result=$(mktemp)
+          trap 'rm -f "$result"' EXIT
+          GITHUB_OUTPUT="$result" ./gradlew -q -Pversion="${PREVIOUS_VERSION:?}" \
+            -PfingerprintReleaseDecision=true :compareRelease --github --reports=all
+          snapshot=$(awk '
+            !/^[A-Za-z_][A-Za-z0-9_-]*=/ { invalid = 1 }
+            /^decision=/ { count++; decision = $0 }
+            END {
+              if (invalid || count != 1) exit 1
+              if (decision == "decision=unchanged") print "true"
+              else if (decision == "decision=changed") print "false"
+              else exit 1
+            }
+          ' "$result") || {
+            echo "Expected one changed or unchanged Fingerprint decision" >&2
+            exit 1
+          }
+          ./gradlew calculateVersion -PexportToGithub=true -PtaggerForceSnapshot="$snapshot" --scan
       - name: Build 🔨
         if: github.event_name == 'push'
         run: |

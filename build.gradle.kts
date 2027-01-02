@@ -8,11 +8,12 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 plugins {
+    // Load Fingerprint first so the shared Tools package has its implementation version.
+    alias(libs.plugins.com.zegreatrob.tools.fingerprint)
     id("com.zegreatrob.testmints.plugins.versioning")
     alias(libs.plugins.nl.littlerobots.version.catalog.update)
     alias(libs.plugins.com.zegreatrob.tools.tagger)
     alias(libs.plugins.com.zegreatrob.tools.digger)
-    alias(libs.plugins.com.zegreatrob.tools.fingerprint)
     alias(libs.plugins.com.zegreatrob.tools.dashboard.test.summary)
     alias(libs.plugins.com.zegreatrob.tools.work.cards)
     base
@@ -157,11 +158,6 @@ tasks.named("stageSelectivePublication") {
     doLast {
         check.operations.exec { commandLine("python3", script, baseline, keyring.get(), "--stage", directory) }
     }
-}
-
-tasks.generateFingerprint {
-    // Other tools share the root plugin package, so its manifest can report "development".
-    pluginVersion.set(libs.plugins.com.zegreatrob.tools.fingerprint.map { it.version.requiredVersion })
 }
 
 // Recheck the Central quota pause when Gradle reuses the configuration cache.

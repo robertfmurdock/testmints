@@ -46,6 +46,41 @@ versions changed. Then change a packed JavaScript file and compare again.
   shipped in 6.2.0. The current workflow treats a failed comparison like
   a mismatch. The root overrides the label that enables automatic replay.
 
+- Aligned all four producers through the three catalogs. The root reproduced
+  the `development` label on 6.2.0 when another Tools plugin loaded the
+  shared package first. Applying Fingerprint first produced `6.2.0` and
+  replay aliases for 6.0.0, 6.1.0 and 6.1.1 in an isolated Gradle invocation.
+- The GitHub 12.9.4 comparison log shows four labels changing from 6.0.0 to
+  6.1.0. Read-only downloads of the 12.9.3 and 12.9.4 manifests independently
+  show those uniform labels. Decision mode rejects `--directory` on its own.
+  Replay through the GitHub code path uses saved metadata and digest-checked
+  files.
+- Ran the workflow step against eight stubbed Gradle outcomes. Version
+  selection received the expected flag for both decisions, including an
+  extra build scan output for `unchanged`. Command failure after an output,
+  duplicate decisions, missing decisions, an unknown decision, malformed
+  output and a NUL in the decision each prevented version selection. The
+  independent review caught that shell substitution strips NUL bytes.
+  The parser now validates the entire decision and its count before
+  emitting the snapshot flag.
+
+- Used the real 12.9.3 Linux aggregate log to replay the four frozen
+  producers. Matched all source bytes against the recorded hashes and
+  reproduced the published aggregate digest exactly before introducing
+  the 6.2.0 labels. The published Tools 6.2.0 comparator returned
+  `unchanged` with the new labels, `changed` after editing one runtime file
+  in the packed JavaScript archive and regenerating its manifest, and
+  `changed` after substituting the processor JAR size and digest measured
+  in the MINT-81 rehearsal. Tested the published 6.2.0 decision request with a
+  read-only snapshot of the GitHub CLI metadata and assets. Removing a
+  replay alias or corrupting the project report rejected the comparison
+  and left the output file empty. The fixture reuses x64 hosted inputs. The
+  ARM Linux build returned `changed` because its native Maven coverage differed.
+
 ## Outcome
 
-Pending.
+Push comparison now requires one verified Fingerprint decision before
+Tagger calculates a version. A producer version change alone selects a
+snapshot. The hosted-input replay covered changed and inconclusive
+comparisons locally. The first ordinary authorized push will confirm
+the hosted workflow integration.

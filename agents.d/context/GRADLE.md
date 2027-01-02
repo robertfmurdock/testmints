@@ -61,21 +61,25 @@ diff before merging the single update PR.
 
 To reproduce the push comparison, use JDK 21, authenticated `gh` and a
 checkout with full tag history. Confirm that `./gradlew previousVersion -q`
-selects the intended stable release. For example, to compare with 12.9.1
+selects the intended stable release. For example, to compare with 12.9.4
 and inspect what Actions would receive, run
 
 ```sh
-match_file=$(mktemp)
-GITHUB_ENV="$match_file" ./gradlew -q --continue -Pversion=12.9.1 \
-    :compareRelease --github --reports=all --export-match
-cat "$match_file"
+result=$(mktemp)
+GITHUB_OUTPUT="$result" ./gradlew -q -Pversion=12.9.4 \
+    -PfingerprintReleaseDecision=true :compareRelease --github --reports=all
+cat "$result"
 ```
 
-Only a matching digest appends `FINGERPRINT_MATCHES_PREVIOUS=true`.
-The project and publication reports explain differences. To replay saved
-evidence, replace `--github` with `--directory=/absolute/path/to/saved` and
-use the version that produced those files. Keep the aggregate digest, log
-and both TSVs outside build outputs. Run `:validateGithubReleaseAssets`
+Only a successful comparison with exactly one `decision=unchanged` or
+`decision=changed` permits version selection. Other outputs such as
+`build-scan-url` can appear alongside the decision. Use a fresh output file
+for every attempt and discard it if Gradle fails. The project and publication
+reports explain differences. Decision mode requires `--github`. For offline
+diagnosis with the original producer versions, omit
+`-PfingerprintReleaseDecision=true` and use
+`--directory=/absolute/path/to/saved`. Keep the aggregate digest, log and
+both TSVs outside build outputs. Run `:validateGithubReleaseAssets`
 with the stable candidate version to check the regenerated evidence and npm
 tarball alongside the approved `build/publications.zip` before release.
 
